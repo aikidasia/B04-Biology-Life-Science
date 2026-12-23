@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Chloroplast Canopy Builder</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #06211c;
+      --panel-bg: rgba(7, 34, 28, 0.84);
+      --panel-bg-strong: rgba(5, 25, 21, 0.94);
+      --border-gold: rgba(235, 198, 92, 0.55);
+      --border-emerald: rgba(78, 224, 152, 0.45);
+      --emerald: #44e599;
+      --gold: #f7c948;
+      --aqua: #53d8fb;
+      --co2: #9ad1ff;
+      --danger: #ff6b6b;
+      --warn: #ffb84d;
+      --text-main: #eefcf4;
+      --text-dim: #9ec8b8;
+      --font-display: 'ChakraPetch', sans-serif;
+      --font-body: 'VarelaRound', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-body);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-root.visible {
+      display: flex;
+    }
+
+    /* Top Resource Bar */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: nowrap;
+      padding-left: 44px; /* host menu breathing room on phones */
+    }
+
+    @media (min-width: 960px) {
+      .hud-top {
+        padding-left: 0;
+      }
+    }
+
+    .resource-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 6px 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 180, 0.15);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+    }
+
+    .res-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 9px;
+      background: rgba(14, 54, 44, 0.65);
+      border: 1px solid rgba(100, 215, 165, 0.22);
+      min-width: 84px;
+      position: relative;
+    }
+
+    .res-pill.warn {
+      border-color: var(--danger);
+      background: rgba(95, 22, 22, 0.72);
+      animation: pulseWarn 0.9s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { box-shadow: 0 0 0 rgba(255, 107, 107, 0); }
+      to { box-shadow: 0 0 12px rgba(255, 107, 107, 0.7); }
+    }
+
+    .res-icon {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 3px 5px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .res-icon.h2o { color: var(--aqua); }
+    .res-icon.co2 { color: var(--co2); }
+    .res-icon.atp { color: var(--gold); }
+    .res-icon.glu { color: #ffe07d; }
+    .res-icon.o2  { color: #a7ffe2; }
+    .res-icon.hp  { color: #69f0ae; }
+
+    .res-data {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 48px;
+    }
+
+    .res-val {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--text-main);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    .res-bar {
+      width: 52px;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .res-bar-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 3px;
+      transition: width 0.12s linear;
+    }
+
+    .fill-h2o { background: linear-gradient(90deg, #1aa3e8, #6ae8ff); }
+    .fill-co2 { background: linear-gradient(90deg, #4b8fe2, #a8dcff); }
+    .fill-atp { background: linear-gradient(90deg, #e89b1c, #ffe36e); }
+    .fill-hp  { background: linear-gradient(90deg, #27c97a, #8effb8); }
+
+    /* Right Top Status: Weather + Canopy + Controls */
+    .hud-top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 6px 11px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(6px);
+    }
+
+    .status-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .status-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--gold);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .status-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      min-width: 38px;
+      border-radius: 11px;
+      border: 1px solid var(--border-gold);
+      background: var(--panel-bg);
+      color: var(--gold);
+      font-family: var(--font-display);
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .icon-btn:hover {
+      background: rgba(18, 66, 52, 0.95);
+      border-color: #ffe384;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Center Formula & Alert Strip */
+    .hud-alerts {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      margin-top: 4px;
+    }
+
+    .equation-pill {
+      background: rgba(6, 29, 24, 0.78);
+      border: 1px solid rgba(247, 201, 72, 0.38);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      color: #dff8ea;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .equation-pill .eq-co2 { color: var(--co2); }
+    .equation-pill .eq-h2o { color: var(--aqua); }
+    .equation-pill .eq-glu { color: var(--gold); }
+    .equation-pill .eq-o2  { color: #8dffcf; }
+
+    .hazard-banner {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 12px;
+      background: rgba(96, 24, 24, 0.9);
+      border: 1px solid #ff8c66;
+      color: #fff3e6;
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.3px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .hazard-banner.active {
+      display: inline-flex;
+    }
+
+    .hazard-banner.info {
+      background: rgba(15, 62, 52, 0.92);
+      border-color: var(--gold);
+      color: #fff8dc;
+    }
+
+    /* Bottom Command Dock */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 6px 8px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 240, 180, 0.14);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+    }
+
+    .dock-label {
+      font-family: var(--font-display);
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      min-height: 44px;
+      min-width: 64px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(110, 220, 170, 0.35);
+      background: linear-gradient(180deg, rgba(19, 70, 56, 0.9), rgba(9, 41, 34, 0.95));
+      color: var(--text-main);
+      font-family: var(--font-display);
+      font-size: 12px;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: linear-gradient(180deg, rgba(28, 92, 73, 0.95), rgba(13, 52, 43, 0.98));
+    }
+
+    .ctrl-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .ctrl-btn.active {
+      border-color: var(--gold);
+      background: linear-gradient(180deg, rgba(204, 154, 34, 0.92), rgba(136, 94, 14, 0.95));
+      color: #081e18;
+      box-shadow: 0 0 12px rgba(247, 201, 72, 0.45);
+    }
+
+    .ctrl-btn.ready-glow {
+      border-color: #ffe37d;
+      background: linear-gradient(180deg, rgba(35, 128, 92, 0.95), rgba(16, 76, 56, 0.98));
+      box-shadow: 0 0 14px rgba(105, 255, 180, 0.5);
+    }
+
+    .ctrl-btn.expand-btn {
+      border-color: var(--gold);
+      background: linear-gradient(180deg, rgba(44, 124, 72, 0.95), rgba(18, 66, 40, 0.98));
+    }
+
+    .ctrl-btn.expand-btn.can-afford {
+      background: linear-gradient(180deg, #f3c442, #c98a18);
+      color: #092118;
+      box-shadow: 0 0 16px rgba(247, 201, 72, 0.65);
+    }
+
+    .ctrl-sub {
+      font-family: var(--font-body);
+      font-size: 10px;
+      opacity: 0.88;
+      white-space: nowrap;
+    }
+
+    /* Fullscreen Overlays (Title / Victory / Game Over / Help) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 42%, rgba(8, 42, 34, 0.52), rgba(3, 16, 14, 0.84));
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .botanical-card {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(180deg, rgba(9, 44, 36, 0.93), rgba(5, 24, 20, 0.96));
+      border: 2px solid var(--border-gold);
+      border-radius: 22px;
+      padding: 24px 28px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 240, 170, 0.22);
+    }
+
+    .title-eyebrow {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--emerald);
+      margin-bottom: 6px;
+    }
+
+    .title-main {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 4.5vw, 44px);
+      line-height: 1.06;
+      margin: 0 0 10px;
+      background: linear-gradient(180deg, #fff5c8 0%, #f5c644 55%, #7ef2b5 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+    }
+
+    .title-formula {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(247, 201, 72, 0.45);
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: #eafcf3;
+      margin-bottom: 14px;
+    }
+
+    .title-desc {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #cdebe0;
+      margin: 0 0 18px;
+    }
+
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .how-cell {
+      background: rgba(14, 56, 46, 0.65);
+      border: 1px solid rgba(100, 220, 170, 0.25);
+      border-radius: 12px;
+      padding: 9px 10px;
+    }
+
+    .how-cell strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    .how-cell span {
+      font-size: 12px;
+      line-height: 1.35;
+      color: #c7e7da;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 12px 32px;
+      border-radius: 14px;
+      border: 2px solid #ffe999;
+      background: linear-gradient(180deg, #f8cf52 0%, #d4961a 100%);
+      color: #072119;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(247, 201, 72, 0.42);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.96);
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .stat-box {
+      background: rgba(12, 48, 39, 0.72);
+      border: 1px solid rgba(247, 201, 72, 0.3);
+      border-radius: 12px;
+      padding: 10px 8px;
+    }
+
+    .stat-box .stat-num {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--gold);
+    }
+
+    .stat-box .stat-lbl {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* Compact adjustments for narrow editor panes & mobile landscape */
+    @media (max-width: 900px), (max-height: 460px) {
+      #hud-root {
+        padding: 6px 8px;
+      }
+      .resource-strip {
+        padding: 4px 6px;
+        gap: 4px;
+        flex-wrap: nowrap;
+      }
+      .res-pill {
+        min-width: auto;
+        padding: 2px 5px;
+        gap: 4px;
+      }
+      .res-data {
+        min-width: 34px;
+      }
+      .res-icon {
+        font-size: 11px;
+        padding: 2px 4px;
+      }
+      .res-bar {
+        width: 34px;
+      }
+      .res-val {
+        font-size: 11px;
+      }
+      .status-badge {
+        padding: 4px 8px;
+      }
+      .status-title {
+        font-size: 11px;
+      }
+      .status-sub {
+        font-size: 10px;
+      }
+      .icon-btn {
+        width: 34px;
+        height: 34px;
+        min-width: 34px;
+        font-size: 13px;
+      }
+      .equation-pill {
+        display: none;
+      }
+      .dock-group {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .dock-label {
+        display: none;
+      }
+      .ctrl-btn {
+        min-height: 40px;
+        min-width: 54px;
+        padding: 4px 7px;
+        font-size: 11px;
+      }
+      .modal-backdrop {
+        padding: 8px 12px;
+      }
+      .botanical-card {
+        padding: 12px 16px;
+        max-width: 620px;
+        max-height: calc(100dvh - 16px);
+        overflow-y: auto;
+        border-radius: 16px;
+      }
+      .title-eyebrow {
+        font-size: 10px;
+        margin-bottom: 2px;
+      }
+      .title-main {
+        font-size: 26px;
+        margin-bottom: 6px;
+      }
+      .title-formula {
+        font-size: 12px;
+        padding: 3px 10px;
+        margin-bottom: 8px;
+      }
+      .title-desc {
+        font-size: 12px;
+        line-height: 1.35;
+        margin-bottom: 10px;
+      }
+      .how-grid {
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .how-cell {
+        padding: 6px 8px;
+      }
+      .how-cell strong {
+        font-size: 11px;
+      }
+      .how-cell span {
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      .primary-cta {
+        min-height: 40px;
+        padding: 8px 24px;
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-root" aria-live="polite">
+    <div>
+      <div class="hud-top">
+        <div class="resource-strip">
+          <div class="res-pill" id="pill-h2o" title="Water (H2O): Split by light reactions; lost via open stomata during droughts">
+            <span class="res-icon h2o">H₂O</span>
+            <div class="res-data">
+              <span class="res-val" id="val-h2o">78%</span>
+              <div class="res-bar"><div class="res-bar-fill fill-h2o" id="bar-h2o"></div></div>
+            </div>
+          </div>
+          <div class="res-pill" id="pill-co2" title="Carbon Dioxide (CO2): Enters via stomata; fuels the Calvin Cycle">
+            <span class="res-icon co2">CO₂</span>
+            <div class="res-data">
+              <span class="res-val" id="val-co2">55%</span>
+              <div class="res-bar"><div class="res-bar-fill fill-co2" id="bar-co2"></div></div>
+            </div>
+          </div>
+          <div class="res-pill" id="pill-atp" title="ATP &amp; NADPH Energy Shuttles: Charged by thylakoid grana; power the Calvin Cycle">
+            <span class="res-icon atp">ATP</span>
+            <div class="res-data">
+              <span class="res-val" id="val-atp">45%</span>
+              <div class="res-bar"><div class="res-bar-fill fill-atp" id="bar-atp"></div></div>
+            </div>
+          </div>
+          <div class="res-pill" id="pill-glu" title="Glucose (C6H12O6): Synthesized by Calvin Cycle; spend to expand canopy &amp; upgrades">
+            <span class="res-icon glu">C₆H₁₂O₆</span>
+            <div class="res-data">
+              <span class="res-val" id="val-glu">0</span>
+              <span class="ctrl-sub" id="val-glu-rate">+0.0/s</span>
+            </div>
+          </div>
+          <div class="res-pill" id="pill-o2" title="Oxygen (O2): Released into the rainforest atmosphere from water splitting">
+            <span class="res-icon o2">O₂</span>
+            <div class="res-data">
+              <span class="res-val" id="val-o2">0</span>
+              <span class="ctrl-sub">released</span>
+            </div>
+          </div>
+          <div class="res-pill" id="pill-hp" title="Tree Vitality: Drops during dehydration, acid rain, or starvation">
+            <span class="res-icon hp">TREE</span>
+            <div class="res-data">
+              <span class="res-val" id="val-hp">100%</span>
+              <div class="res-bar"><div class="res-bar-fill fill-hp" id="bar-hp"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-top-right">
+          <div class="status-badge">
+            <div class="status-col">
+              <span class="status-title" id="val-weather">☀ Clear Morning</span>
+              <span class="status-sub" id="val-canopy">Stage 1/5 · Sapling</span>
+            </div>
+          </div>
+          <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)" aria-label="Toggle Audio">🔊</button>
+          <button class="icon-btn" id="btn-help" title="Photosynthesis Guide" aria-label="Help">?</button>
+        </div>
+      </div>
+
+      <div class="hud-alerts">
+        <div class="equation-pill">
+          <span class="eq-co2">6CO₂</span> + <span class="eq-h2o">6H₂O</span> + ☀ Light → <span class="eq-glu">C₆H₁₂O₆</span> + <span class="eq-o2">6O₂</span>
+        </div>
+        <div class="hazard-banner" id="hazard-banner">⚡ Incoming Weather</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <!-- Stomata Valve Controls -->
+      <div class="dock-group" role="group" aria-label="Stomata Valve">
+        <span class="dock-label">Stomata</span>
+        <button class="ctrl-btn" id="btn-stoma-closed" title="Close Stomata (1): Stops CO2 intake, saves H2O during drought">
+          <span>CLOSED</span>
+          <span class="ctrl-sub">Save H₂O</span>
+        </button>
+        <button class="ctrl-btn active" id="btn-stoma-half" title="Half-Open Stomata (2): Balanced CO2 intake &amp; water loss">
+          <span>HALF</span>
+          <span class="ctrl-sub">Balanced</span>
+        </button>
+        <button class="ctrl-btn" id="btn-stoma-open" title="Open Stomata (3): Max CO2 intake, high water loss in heat">
+          <span>OPEN</span>
+          <span class="ctrl-sub">Max CO₂</span>
+        </button>
+      </div>
+
+      <!-- Direct Operations -->
+      <div class="dock-group" role="group" aria-label="Chloroplast Actions">
+        <button class="ctrl-btn" id="btn-photon" title="Photon Boost (Space): Surge light capture &amp; charge ATP/NADPH">
+          <span>☀ PHOTON</span>
+          <span class="ctrl-sub" id="sub-photon">Boost</span>
+        </button>
+        <button class="ctrl-btn" id="btn-water" title="Root Pump (R): Draw fresh H2O up from rainforest roots">
+          <span>💧 ROOTS</span>
+          <span class="ctrl-sub" id="sub-water">+H₂O</span>
+        </button>
+        <button class="ctrl-btn" id="btn-shield" title="Radiant Shield (F): Spend energy overflow to deflect Acid Rain &amp; Pollen Storms">
+          <span>⚡ SHIELD</span>
+          <span class="ctrl-sub" id="sub-shield">0%</span>
+        </button>
+      </div>
+
+      <!-- Canopy Expansion & Upgrades -->
+      <div class="dock-group" role="group" aria-label="Upgrades and Canopy">
+        <button class="ctrl-btn expand-btn" id="btn-expand" title="Expand Canopy (E): Spend Glucose to grow branches &amp; unlock new Grana">
+          <span>🌿 EXPAND</span>
+          <span class="ctrl-sub" id="sub-expand">35 Glu</span>
+        </button>
+        <button class="ctrl-btn" id="btn-upg-enzyme" title="Enzyme Catalysts: Faster Calvin Cycle carbon fixation">
+          <span>⚗ ENZYME</span>
+          <span class="ctrl-sub" id="sub-upg-enzyme">Lv1 · 20</span>
+        </button>
+        <button class="ctrl-btn" id="btn-upg-stomata" title="Stomata Seal: Cuts water transpiration loss when open">
+          <span>🛡 SEAL</span>
+          <span class="ctrl-sub" id="sub-upg-stomata">Lv1 · 22</span>
+        </button>
+        <button class="ctrl-btn" id="btn-upg-granum" title="Granum Stack: Higher solar capture &amp; ATP/NADPH capacity">
+          <span>🔋 GRANA</span>
+          <span class="ctrl-sub" id="sub-upg-granum">Lv1 · 24</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div class="modal-backdrop" id="title-overlay">
+    <div class="botanical-card">
+      <div class="title-eyebrow">Photosynthesis Operations Factory</div>
+      <h1 class="title-main">Chloroplast Canopy Builder</h1>
+      <div class="title-formula">6CO₂ + 6H₂O + Light → C₆H₁₂O₆ + 6O₂</div>
+      <p class="title-desc">
+        Direct sunlight, water uptake, and leaf stomata valves inside a living rainforest chloroplast. Grow your canopy tree to full Stage 5 Bloom across changing weather!
+      </p>
+      <div class="how-grid">
+        <div class="how-cell">
+          <strong>1. Light Reactions</strong>
+          <span>Tap Grana or Photon Boost to split H₂O, release O₂, and charge ATP/NADPH.</span>
+        </div>
+        <div class="how-cell">
+          <strong>2. Calvin Cycle</strong>
+          <span>Open Stomata for CO₂ so ATP/NADPH synthesize Glucose. Close in Drought!</span>
+        </div>
+        <div class="how-cell">
+          <strong>3. Bloom &amp; Defend</strong>
+          <span>Fire Radiant Shield against Acid Rain &amp; Pollen. Spend Glucose to expand!</span>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-start">▶ START FACTORY</button>
+    </div>
+  </div>
+
+  <!-- Help Guide Modal -->
+  <div class="modal-backdrop hidden" id="help-overlay">
+    <div class="botanical-card">
+      <div class="title-eyebrow">Field Manual</div>
+      <h2 class="title-main" style="font-size: 28px;">Photosynthesis Guide</h2>
+      <div class="title-formula">6CO₂ + 6H₂O → C₆H₁₂O₆ (Glucose) + 6O₂</div>
+      <div class="how-grid">
+        <div class="how-cell">
+          <strong>Thylakoid Grana</strong>
+          <span>Capture sunlight to split H₂O into O₂ gas and charge ATP/NADPH shuttles.</span>
+        </div>
+        <div class="how-cell">
+          <strong>Stomata Valve</strong>
+          <span>Open lets CO₂ in, but leaks H₂O fast during Midday Drought. Close to survive heat!</span>
+        </div>
+        <div class="how-cell">
+          <strong>Radiant Shield</strong>
+          <span>Energy overflow charges the Shield. Fire at ≥50% to vaporize Acid Rain &amp; Pollen!</span>
+        </div>
+      </div>
+      <p class="title-desc" style="margin-bottom: 14px; font-size: 13px;">
+        Shortcuts: <strong>1/2/3</strong> Stomata · <strong>Space</strong> Photon Boost · <strong>R</strong> Root Pump · <strong>F</strong> Radiant Shield · <strong>E</strong> Expand Canopy · <strong>M</strong> Mute
+      </p>
+      <button class="primary-cta" id="btn-help-close">RESUME</button>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Modal -->
+  <div class="modal-backdrop hidden" id="end-overlay">
+    <div class="botanical-card">
+      <div class="title-eyebrow" id="end-eyebrow">Rainforest Milestone</div>
+      <h2 class="title-main" id="end-title">Canopy Full Bloom!</h2>
+      <p class="title-desc" id="end-desc">
+        Your chloroplast factory powered the rainforest tree to full sunlit bloom!
+      </p>
+      <div class="result-stats">
+        <div class="stat-box">
+          <div class="stat-num" id="stat-glucose">0</div>
+          <div class="stat-lbl">Total Glucose</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-o2">0</div>
+          <div class="stat-lbl">O₂ Released</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-stage">1/5</div>
+          <div class="stat-lbl">Canopy Stage</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-restart">↻ GROW AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

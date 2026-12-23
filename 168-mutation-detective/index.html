@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Mutation Detective — Molecular Genetics Lab</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070d19;
+      --bg-panel: #0d1629;
+      --bg-card: #121f38;
+      --border: rgba(56, 189, 248, 0.22);
+      --border-strong: rgba(56, 189, 248, 0.48);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --magenta: #f472b6;
+      --coral: #fb7185;
+      --indigo: #818cf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text);
+      font-family: 'SpaceMono', monospace;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      gap: 8px;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(34, 211, 238, 0.08), transparent 42%),
+        radial-gradient(circle at 84% 85%, rgba(52, 211, 153, 0.07), transparent 45%),
+        var(--bg-deep);
+    }
+
+    #app.on-title .topbar,
+    #app.on-title .diff-panel,
+    #app.on-title .viewport-footer {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Subtle clinical scanline texture */
+    #app::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.014) 0px,
+        rgba(255, 255, 255, 0.014) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 2;
+    }
+
+    /* Top HUD Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 12px;
+      background: rgba(13, 22, 41, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      flex-shrink: 0;
+      z-index: 5;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.06em;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+
+    .mode-tabs {
+      display: flex;
+      gap: 4px;
+      background: rgba(7, 13, 25, 0.7);
+      padding: 3px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: #fff;
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .tab-btn.active {
+      background: rgba(34, 211, 238, 0.2);
+      color: var(--cyan);
+      box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.45);
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(7, 13, 25, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 12px;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-val {
+      color: var(--cyan);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .stat-val.warn { color: var(--amber); }
+    .stat-val.danger { color: var(--coral); }
+    .stat-val.good { color: var(--emerald); }
+
+    .icon-btn {
+      background: rgba(18, 31, 56, 0.9);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.12);
+    }
+
+    /* Main split workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(290px, 1fr);
+      gap: 10px;
+      z-index: 4;
+    }
+
+    .panel {
+      background: rgba(13, 22, 41, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left Panel: Code-Diff Diagnostic Console */
+    .diff-panel {
+      padding: 10px 12px;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    .case-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      flex-shrink: 0;
+    }
+
+    .case-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .case-badge {
+      background: rgba(34, 211, 238, 0.16);
+      color: var(--cyan);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .case-badge.multi {
+      background: rgba(251, 113, 133, 0.16);
+      color: var(--coral);
+      border-color: rgba(251, 113, 133, 0.5);
+    }
+
+    .case-name {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .case-cause {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Sequence Strips Container */
+    .strips-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 0;
+      justify-content: center;
+    }
+
+    .strip-card {
+      background: rgba(7, 13, 25, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .strip-card.mutated {
+      border-color: rgba(56, 189, 248, 0.34);
+      background: rgba(9, 17, 34, 0.85);
+    }
+
+    .strip-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .strip-tag {
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .strip-tag.mut {
+      color: var(--amber);
+    }
+
+    .codon-row {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .codon-row.nine {
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+    }
+
+    .codon-box {
+      background: rgba(18, 31, 56, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 6px;
+      padding: 4px 2px 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+    }
+
+    .codon-box:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    .codon-box.selected {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 1px var(--cyan), 0 0 12px rgba(34, 211, 238, 0.28);
+    }
+
+    .codon-box.status-silent {
+      border-color: rgba(56, 189, 248, 0.65);
+      background: rgba(14, 116, 144, 0.22);
+    }
+
+    .codon-box.status-missense {
+      border-color: rgba(251, 191, 36, 0.78);
+      background: rgba(180, 83, 9, 0.24);
+    }
+
+    .codon-box.status-stop {
+      border-color: rgba(251, 113, 133, 0.9);
+      background: rgba(159, 18, 57, 0.34);
+    }
+
+    .codon-box.status-frameshift {
+      border-color: rgba(251, 113, 133, 0.65);
+      background: rgba(190, 24, 93, 0.2);
+    }
+
+    .codon-box.status-truncated {
+      opacity: 0.42;
+      border-style: dashed;
+    }
+
+    .codon-idx {
+      font-size: 9px;
+      color: var(--muted);
+      line-height: 1;
+    }
+
+    .bases-triplet {
+      display: flex;
+      gap: 2px;
+      justify-content: center;
+    }
+
+    .base-cell {
+      width: 18px;
+      height: 21px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(7, 13, 25, 0.75);
+      color: #cbd5e1;
+      border: 1px solid transparent;
+    }
+
+    .base-cell.editable {
+      cursor: pointer;
+    }
+
+    .base-cell.editable:hover {
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .base-cell.active-base {
+      border-color: #fff;
+      box-shadow: 0 0 8px rgba(34, 211, 238, 0.7);
+    }
+
+    .base-cell.diff-sub {
+      background: rgba(251, 191, 36, 0.28);
+      color: #fef08a;
+      border-color: rgba(251, 191, 36, 0.85);
+    }
+
+    .base-cell.diff-ins {
+      background: rgba(52, 211, 153, 0.32);
+      color: #a7f3d0;
+      border-color: var(--emerald);
+    }
+
+    .base-cell.diff-shift {
+      background: rgba(251, 113, 133, 0.22);
+      color: #fecdd3;
+      border-color: rgba(251, 113, 133, 0.55);
+    }
+
+    .aa-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(45, 212, 191, 0.14);
+      color: #5eead4;
+      line-height: 1.3;
+    }
+
+    .codon-box.status-silent .aa-pill {
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+    }
+
+    .codon-box.status-missense .aa-pill {
+      background: rgba(251, 191, 36, 0.25);
+      color: #fde047;
+    }
+
+    .codon-box.status-stop .aa-pill {
+      background: rgba(244, 63, 94, 0.35);
+      color: #fecdd3;
+    }
+
+    .codon-box.status-frameshift .aa-pill {
+      background: rgba(251, 113, 133, 0.25);
+      color: #fda4af;
+    }
+
+    /* Inspector Bar */
+    .inspector-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(18, 31, 56, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      font-size: 11px;
+      color: #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .inspector-bar strong {
+      color: var(--cyan);
+    }
+
+    /* Sandbox Editor Toolbar */
+    .sandbox-tools {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      background: rgba(7, 13, 25, 0.8);
+      border: 1px solid rgba(34, 211, 238, 0.32);
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .sandbox-tools.visible {
+      display: flex;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: rgba(18, 31, 56, 0.92);
+      color: var(--text);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.18);
+      color: #fff;
+    }
+
+    .tool-btn.uv {
+      border-color: rgba(192, 132, 252, 0.6);
+      color: #d8b4fe;
+    }
+
+    .tool-btn.repair {
+      border-color: rgba(52, 211, 153, 0.6);
+      color: var(--emerald);
+    }
+
+    .tool-btn.danger {
+      border-color: rgba(251, 113, 133, 0.55);
+      color: var(--coral);
+    }
+
+    /* Diagnosis Action Deck */
+    .action-deck {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .action-deck.hidden {
+      display: none;
+    }
+
+    .diag-btn {
+      min-height: 54px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(18, 31, 56, 0.92);
+      color: #f8fafc;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .diag-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    .diag-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .diag-btn .key-hint {
+      font-size: 9px;
+      color: var(--muted);
+    }
+
+    .diag-btn .diag-name {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.05em;
+    }
+
+    .diag-btn .diag-sub {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .diag-btn.silent { border-color: rgba(56, 189, 248, 0.48); }
+    .diag-btn.silent:hover:not(:disabled) { background: rgba(14, 116, 144, 0.35); border-color: var(--cyan); }
+    .diag-btn.silent .diag-name { color: var(--cyan); }
+
+    .diag-btn.missense { border-color: rgba(251, 191, 36, 0.48); }
+    .diag-btn.missense:hover:not(:disabled) { background: rgba(180, 83, 9, 0.32); border-color: var(--amber); }
+    .diag-btn.missense .diag-name { color: var(--amber); }
+
+    .diag-btn.nonsense { border-color: rgba(244, 114, 182, 0.5); }
+    .diag-btn.nonsense:hover:not(:disabled) { background: rgba(157, 23, 77, 0.32); border-color: var(--magenta); }
+    .diag-btn.nonsense .diag-name { color: var(--magenta); }
+
+    .diag-btn.frameshift { border-color: rgba(251, 113, 133, 0.55); }
+    .diag-btn.frameshift:hover:not(:disabled) { background: rgba(159, 18, 57, 0.35); border-color: var(--coral); }
+    .diag-btn.frameshift .diag-name { color: var(--coral); }
+
+    /* Feedback Banner */
+    .feedback-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--emerald);
+      background: rgba(6, 78, 59, 0.42);
+      flex-shrink: 0;
+    }
+
+    .feedback-bar.visible {
+      display: flex;
+    }
+
+    .feedback-bar.wrong {
+      border-color: var(--coral);
+      background: rgba(136, 19, 55, 0.42);
+    }
+
+    .feedback-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .feedback-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .feedback-detail {
+      font-size: 11px;
+      color: #e2e8f0;
+      line-height: 1.3;
+    }
+
+    .next-btn {
+      padding: 8px 14px;
+      min-height: 40px;
+      border-radius: 6px;
+      border: 1px solid var(--cyan);
+      background: rgba(34, 211, 238, 0.22);
+      color: #fff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .next-btn:hover {
+      background: rgba(34, 211, 238, 0.36);
+    }
+
+    /* Right Panel: 3D Protein & Jellyfish Viewport */
+    .viewport-panel {
+      position: relative;
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      width: 100%;
+    }
+
+    #protein-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #protein-canvas:active {
+      cursor: grabbing;
+    }
+
+    .viewport-footer {
+      padding: 8px 12px;
+      background: rgba(7, 13, 25, 0.9);
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .vf-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+
+    .vf-status {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      color: var(--emerald);
+    }
+
+    .vf-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    /* Overlays (Title, Game Over, Modals) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 13, 25, 0.76);
+      backdrop-filter: blur(6px);
+      padding: 16px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(560px, 96vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(16, 28, 52, 0.97), rgba(9, 16, 30, 0.98));
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 32px rgba(34, 211, 238, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card.wide {
+      width: min(820px, 96vw);
+    }
+
+    .title-kicker {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--emerald);
+      text-transform: uppercase;
+    }
+
+    .title-h1 {
+      margin: 0;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(26px, 4vw, 38px);
+      line-height: 1.05;
+      letter-spacing: 0.04em;
+      color: #f8fafc;
+      text-shadow: 0 0 22px rgba(34, 211, 238, 0.35);
+    }
+
+    .title-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .legend-item {
+      background: rgba(7, 13, 25, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .legend-item strong {
+      display: block;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .primary-btn {
+      flex: 1;
+      min-width: 150px;
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.7), rgba(16, 185, 129, 0.5));
+      color: #fff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.4);
+    }
+
+    .secondary-btn {
+      flex: 1;
+      min-width: 130px;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: rgba(18, 31, 56, 0.85);
+      color: var(--text);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* Codon Chart Table */
+    .codon-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .codon-group {
+      background: rgba(7, 13, 25, 0.76);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 6px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .codon-entry {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 5px;
+      border-radius: 3px;
+    }
+
+    .codon-entry.is-start {
+      background: rgba(52, 211, 153, 0.18);
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .codon-entry.is-stop {
+      background: rgba(251, 113, 133, 0.22);
+      color: var(--coral);
+      font-weight: 700;
+    }
+
+    .codon-entry.is-selected {
+      outline: 1px solid var(--cyan);
+      background: rgba(34, 211, 238, 0.22);
+      color: #fff;
+    }
+
+    /* Badges Grid */
+    .badges-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .badge-card {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(7, 13, 25, 0.72);
+      opacity: 0.48;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .badge-card.unlocked {
+      opacity: 1;
+      border-color: var(--emerald);
+      background: rgba(6, 78, 59, 0.28);
+    }
+
+    .badge-tier {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--amber);
+    }
+
+    .badge-name {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .badge-desc {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .rank-badge {
+      width: 72px;
+      height: 72px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 42px;
+      color: #070d19;
+      background: linear-gradient(135deg, var(--emerald), var(--cyan));
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.45);
+      flex-shrink: 0;
+    }
+
+    .report-head {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* Responsive adjustments for narrow editor pane (~820px) and landscape phone (844x390) */
+    @media (max-width: 1020px) {
+      .brand-title { display: none; }
+      .topbar { gap: 6px; padding: 5px 8px; }
+      .tab-btn { padding: 4px 7px; font-size: 11px; }
+      .hud-stats { gap: 5px; }
+      .stat-pill { padding: 3px 6px; font-size: 11px; gap: 4px; }
+      .stat-val { font-size: 11px; }
+      .icon-btn { padding: 4px 7px; font-size: 11px; }
+      .workspace {
+        grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.95fr);
+      }
+      .base-cell { width: 15px; height: 19px; font-size: 11px; }
+      .aa-pill { font-size: 10px; padding: 1px 3px; }
+    }
+
+    @media (max-height: 460px) {
+      #app { padding: 4px 8px; gap: 5px; }
+      .topbar { padding: 4px 8px; }
+      .diff-panel { padding: 6px 8px; gap: 5px; }
+      .strip-card { padding: 5px 6px; gap: 4px; }
+      .codon-box { padding: 2px 1px 3px; gap: 2px; }
+      .base-cell { width: 14px; height: 17px; font-size: 10px; }
+      .aa-pill { font-size: 9px; }
+      .diag-btn { min-height: 44px; padding: 4px 6px; }
+      .diag-btn .diag-sub { display: none; }
+      .case-cause { display: none; }
+      .viewport-footer { padding: 5px 8px; }
+      .vf-desc { display: none; }
+      .overlay { padding: 8px; }
+      .modal-card { padding: 12px 16px; gap: 8px; width: min(620px, 96vw); }
+      .title-h1 { font-size: 22px; }
+      .title-desc { font-size: 11px; line-height: 1.35; }
+      .legend-grid { gap: 6px; }
+      .legend-item { padding: 5px 8px; font-size: 10px; line-height: 1.25; }
+      .legend-item strong { font-size: 11px; margin-bottom: 1px; }
+      .primary-btn, .secondary-btn { min-height: 38px; padding: 6px 10px; font-size: 12px; }
+    }
+
+    @media (max-width: 700px) and (orientation: portrait) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1.35fr 0.85fr;
+      }
+      .mode-tabs { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="on-title">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="status-dot"></span>
+        <span class="brand-title">MUTATION DETECTIVE</span>
+        <nav class="mode-tabs" aria-label="Game Modes">
+          <button class="tab-btn active" data-mode="campaign" id="tab-campaign">CASES</button>
+          <button class="tab-btn" data-mode="timetrial" id="tab-timetrial">TIME TRIAL</button>
+          <button class="tab-btn" data-mode="sandbox" id="tab-sandbox">SANDBOX</button>
+        </nav>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-pill"><span class="stat-label" id="hud-progress-label">CASE</span><span class="stat-val" id="hud-progress">01/10</span></div>
+        <div class="stat-pill"><span class="stat-label">SCORE</span><span class="stat-val good" id="hud-score">0</span></div>
+        <div class="stat-pill"><span class="stat-label">STREAK</span><span class="stat-val warn" id="hud-streak">0</span></div>
+        <button class="icon-btn" id="btn-codon-chart" title="Codon Reference Chart (C)">CODON CHART</button>
+        <button class="icon-btn" id="btn-badges" title="Lab Badges">BADGES</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)">SFX ON</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left: Code-Diff Diagnostic Console -->
+      <section class="panel diff-panel">
+        <div class="case-header">
+          <div class="case-title-wrap">
+            <span class="case-badge" id="case-code">GFP-01</span>
+            <span class="case-name" id="case-title">UV Wobble Glitch</span>
+          </div>
+          <span class="case-cause" id="case-cause">Mild UV-B exposure</span>
+        </div>
+
+        <div class="strips-box">
+          <div class="strip-card">
+            <div class="strip-meta">
+              <span class="strip-tag">WILD-TYPE DNA (5'→3') &amp; AMINO ACIDS</span>
+              <span id="wild-len">24 nt · 8 codons</span>
+            </div>
+            <div class="codon-row" id="wild-strip"></div>
+          </div>
+
+          <div class="strip-card mutated">
+            <div class="strip-meta">
+              <span class="strip-tag mut">MUTATED DNA (5'→3') — CODE DIFF</span>
+              <span id="mut-len">24 nt · 8 codons</span>
+            </div>
+            <div class="codon-row" id="mut-strip"></div>
+          </div>
+        </div>
+
+        <div class="inspector-bar" id="inspector-bar">
+          <span>Click any codon to inspect triplet &amp; highlight 3D residue.</span>
+          <strong id="inspector-readout">CODON #1: ATG (Met)</strong>
+        </div>
+
+        <!-- Sandbox Edit Controls -->
+        <div class="sandbox-tools" id="sandbox-tools">
+          <div class="tool-group">
+            <span style="font-size:11px;color:var(--muted);">BASE #<span id="sb-base-num">7</span>:</span>
+            <button class="tool-btn" data-swap="A">A</button>
+            <button class="tool-btn" data-swap="T">T</button>
+            <button class="tool-btn" data-swap="C">C</button>
+            <button class="tool-btn" data-swap="G">G</button>
+            <button class="tool-btn repair" id="sb-insert">+ INS</button>
+            <button class="tool-btn danger" id="sb-delete">- DEL</button>
+          </div>
+          <div class="tool-group">
+            <button class="tool-btn uv" id="sb-uv">UV ZAP</button>
+            <button class="tool-btn" id="sb-broken">REPAIR PUZZLE</button>
+            <button class="tool-btn repair" id="sb-reset">WILD-TYPE</button>
+          </div>
+        </div>
+
+        <!-- Diagnosis Buttons -->
+        <div class="action-deck" id="action-deck">
+          <button class="diag-btn silent" data-guess="silent">
+            <span class="key-hint">[1]</span>
+            <span class="diag-name">SILENT</span>
+            <span class="diag-sub">Same amino acid</span>
+          </button>
+          <button class="diag-btn missense" data-guess="missense">
+            <span class="key-hint">[2]</span>
+            <span class="diag-name">MISSENSE</span>
+            <span class="diag-sub">1 residue changed</span>
+          </button>
+          <button class="diag-btn nonsense" data-guess="nonsense">
+            <span class="key-hint">[3]</span>
+            <span class="diag-name">NONSENSE</span>
+            <span class="diag-sub">Early STOP codon</span>
+          </button>
+          <button class="diag-btn frameshift" data-guess="frameshift">
+            <span class="key-hint">[4]</span>
+            <span class="diag-name">FRAMESHIFT</span>
+            <span class="diag-sub">Indel shifts triplets</span>
+          </button>
+        </div>
+
+        <!-- Feedback Banner -->
+        <div class="feedback-bar" id="feedback-bar">
+          <div class="feedback-text">
+            <span class="feedback-title" id="feedback-title">DIAGNOSIS CONFIRMED</span>
+            <span class="feedback-detail" id="feedback-detail"></span>
+          </div>
+          <button class="next-btn" id="btn-next">NEXT SAMPLE →</button>
+        </div>
+      </section>
+
+      <!-- Right: Live 3D Protein Folding & Jellyfish Viewport -->
+      <section class="panel viewport-panel">
+        <div class="canvas-wrap">
+          <canvas id="protein-canvas"></canvas>
+        </div>
+        <div class="viewport-footer">
+          <div class="vf-top">
+            <span class="vf-status" id="vf-status">PROTEIN FOLDING LIVE PREVIEW</span>
+            <span style="color:var(--muted);" id="vf-chain-len">8 AA</span>
+          </div>
+          <span class="vf-desc" id="vf-desc">Compare wild-type vs. mutated codons and observe the jellyfish bioluminescence.</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Title Overlay -->
+    <div class="overlay" id="title-overlay">
+      <div class="modal-card">
+        <span class="title-kicker">Molecular Genetics Lab · HS Biology</span>
+        <h1 class="title-h1">MUTATION DETECTIVE</h1>
+        <p class="title-desc">
+          UV rays and copying glitches are mutating our jellyfish's bioluminescent GFP gene.
+          Scan the codon diff strips, inspect the live 3D protein fold, and diagnose each mutation!
+        </p>
+        <div class="legend-grid">
+          <div class="legend-item"><strong style="color:var(--cyan);">SILENT</strong>Base swaps, same amino acid. Glow stays 100%.</div>
+          <div class="legend-item"><strong style="color:var(--amber);">MISSENSE</strong>One amino acid changes. Protein kinks &amp; shifts hue.</div>
+          <div class="legend-item"><strong style="color:var(--magenta);">NONSENSE</strong>Early STOP codon truncates the protein chain.</div>
+          <div class="legend-item"><strong style="color:var(--coral);">FRAMESHIFT</strong>+1/-1 indel shifts every downstream triplet.</div>
+        </div>
+        <div class="cta-row">
+          <button class="primary-btn" id="btn-start-campaign">START DIAGNOSTICS</button>
+          <button class="secondary-btn" id="btn-start-timetrial">TIME TRIAL (90s)</button>
+          <button class="secondary-btn" id="btn-start-sandbox">DNA SANDBOX</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mission Report / Game Over Overlay -->
+    <div class="overlay hidden" id="report-overlay">
+      <div class="modal-card">
+        <span class="title-kicker" id="report-kicker">DIAGNOSTIC RUN COMPLETE</span>
+        <div class="report-head">
+          <div class="rank-badge" id="report-rank">S</div>
+          <div>
+            <h2 class="title-h1" style="font-size:26px;" id="report-heading">CHIEF GENETICIST</h2>
+            <p class="title-desc" id="report-summary">Score: 0 · Accuracy: 100% · Best Streak: 0</p>
+          </div>
+        </div>
+        <div class="cta-row">
+          <button class="primary-btn" id="btn-replay">PLAY AGAIN</button>
+          <button class="secondary-btn" id="btn-go-timetrial">TIME TRIAL</button>
+          <button class="secondary-btn" id="btn-go-sandbox">DNA SANDBOX</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Codon Reference Chart Modal -->
+    <div class="overlay hidden" id="codon-modal">
+      <div class="modal-card wide">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <span class="title-kicker">Standard Genetic Code (DNA 5'→3' / mRNA)</span>
+            <h2 class="title-h1" style="font-size:22px;">CODON REFERENCE CHART</h2>
+          </div>
+          <button class="icon-btn" id="btn-close-codon">CLOSE [ESC]</button>
+        </div>
+        <div class="codon-grid" id="codon-chart-grid"></div>
+      </div>
+    </div>
+
+    <!-- Lab Badges Modal -->
+    <div class="overlay hidden" id="badges-modal">
+      <div class="modal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <span class="title-kicker">Molecular Lab Credentials</span>
+            <h2 class="title-h1" style="font-size:22px;">TIER BADGES</h2>
+          </div>
+          <button class="icon-btn" id="btn-close-badges">CLOSE [ESC]</button>
+        </div>
+        <div class="badges-grid" id="badges-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
