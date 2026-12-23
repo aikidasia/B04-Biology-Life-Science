@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Hardy-Weinberg Island Census</title>
+  <link rel="stylesheet" href="src/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Diegetic Editorial HUD & Census Clipboard Overlay -->
+  <div id="ui-layer" aria-live="polite">
+    <!-- Top-Left Sanctuary Header & Hint -->
+    <div id="hud-top-left" class="hud-hidden">
+      <div class="editorial-bar">
+        <span class="gen-pill" id="hud-gen-pill">GEN 1 / 5</span>
+        <span class="score-pill" id="hud-score-pill">SCORE 0</span>
+        <button type="button" id="btn-mute" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+      </div>
+      <div class="field-note-card" id="hud-field-note">
+        <span class="field-note-label" id="hud-scenario-title">Baseline Sanctuary Survey</span>
+        <p class="field-note-text" id="hud-field-note-text">
+          Tap or drag across butterflies to sample morphs, then compare Observed vs. p² + 2pq + q².
+        </p>
+      </div>
+    </div>
+
+    <!-- Bottom-Left Field Tools Dock -->
+    <div id="tool-dock" class="hud-hidden">
+      <button type="button" id="btn-tool-net" class="tool-btn active" title="Sweep Net (Tap or Drag)">
+        <span class="tool-icon">🕸</span>
+        <span class="tool-label">Sweep Net</span>
+        <span class="tool-sub">Drag / Tap</span>
+      </button>
+      <button type="button" id="btn-tool-trap" class="tool-btn" title="Deploy Auto Trap Sensor (T)">
+        <span class="tool-icon">◎</span>
+        <span class="tool-label">Auto Trap</span>
+        <span class="tool-sub" id="trap-status">Ready [T]</span>
+      </button>
+      <button type="button" id="btn-tool-gel" class="tool-btn" title="Run Gel Electrophoresis Scanner (G)">
+        <span class="tool-icon">🧬</span>
+        <span class="tool-label">Gel Scan</span>
+        <span class="tool-sub" id="gel-status">Ready [G]</span>
+      </button>
+    </div>
+
+    <!-- Right-Side Glowing Census Clipboard -->
+    <aside id="census-clipboard" class="clipboard hud-hidden">
+      <div class="clipboard-clip" aria-hidden="true"></div>
+      <div class="clipboard-inner">
+        <header class="clip-header">
+          <div>
+            <div class="clip-kicker">ISLAND SANCTUARY AUDIT</div>
+            <h2 class="clip-title">Census Clipboard</h2>
+          </div>
+          <div class="sample-badge" id="clip-sample-badge">0 / 18</div>
+        </header>
+
+        <div class="sample-progress-track">
+          <div class="sample-progress-fill" id="clip-sample-fill"></div>
+        </div>
+
+        <!-- Morph Tally Chips -->
+        <div class="morph-grid">
+          <div class="morph-chip morph-AA">
+            <span class="morph-dot"></span>
+            <span class="morph-code">AA</span>
+            <span class="morph-count" id="count-AA">0</span>
+            <span class="morph-pct" id="obs-AA">0%</span>
+          </div>
+          <div class="morph-chip morph-Aa">
+            <span class="morph-dot"></span>
+            <span class="morph-code">Aa</span>
+            <span class="morph-count" id="count-Aa">0</span>
+            <span class="morph-pct" id="obs-Aa">0%</span>
+          </div>
+          <div class="morph-chip morph-aa">
+            <span class="morph-dot"></span>
+            <span class="morph-code">aa</span>
+            <span class="morph-count" id="count-aa">0</span>
+            <span class="morph-pct" id="obs-aa">0%</span>
+          </div>
+        </div>
+
+        <div id="mutant-alert-bar" class="mutant-alert hidden">
+          ✦ NOVEL MUTANT TRAIT (A*) DETECTED: <strong id="count-mutant">0</strong>
+        </div>
+
+        <!-- Allele Readout Bar (p + q = 1) -->
+        <div class="allele-strip">
+          <div class="allele-item">
+            <span class="allele-label">p (A)</span>
+            <span class="allele-val" id="val-p">0.50</span>
+          </div>
+          <div class="allele-item">
+            <span class="allele-label">q (a)</span>
+            <span class="allele-val" id="val-q">0.50</span>
+          </div>
+          <div class="allele-item">
+            <span class="allele-label">Δp Shift</span>
+            <span class="allele-val" id="val-dp">—</span>
+          </div>
+          <div class="allele-item">
+            <span class="allele-label">Max ΔG</span>
+            <span class="allele-val" id="val-dg">—</span>
+          </div>
+        </div>
+
+        <!-- Live Punnett-Area Square & Expected vs Observed -->
+        <div class="punnett-section">
+          <div class="section-row">
+            <span class="section-label">LIVE PUNNETT AREA</span>
+            <span class="prev-p-tag" id="prev-p-tag">Baseline</span>
+          </div>
+          <div class="punnett-and-bars">
+            <div class="punnett-wrap">
+              <svg id="punnett-svg" viewBox="0 0 130 130" role="img" aria-label="Live Punnett-area square"></svg>
+            </div>
+            <div class="compare-bars">
+              <div class="cmp-row">
+                <div class="cmp-head"><span>AA</span><span id="cmp-AA-txt">Obs 0% · p² 25%</span></div>
+                <div class="cmp-track">
+                  <div class="cmp-bar exp-bar" id="bar-exp-AA"></div>
+                  <div class="cmp-bar obs-bar bar-AA" id="bar-obs-AA"></div>
+                </div>
+              </div>
+              <div class="cmp-row">
+                <div class="cmp-head"><span>Aa</span><span id="cmp-Aa-txt">Obs 0% · 2pq 50%</span></div>
+                <div class="cmp-track">
+                  <div class="cmp-bar exp-bar" id="bar-exp-Aa"></div>
+                  <div class="cmp-bar obs-bar bar-Aa" id="bar-obs-Aa"></div>
+                </div>
+              </div>
+              <div class="cmp-row">
+                <div class="cmp-head"><span>aa</span><span id="cmp-aa-txt">Obs 0% · q² 25%</span></div>
+                <div class="cmp-track">
+                  <div class="cmp-bar exp-bar" id="bar-exp-aa"></div>
+                  <div class="cmp-bar obs-bar bar-aa" id="bar-obs-aa"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mini Gel Electrophoresis Readout -->
+        <div id="gel-panel" class="gel-panel">
+          <div class="gel-head">
+            <span>GEL ELECTROPHORESIS</span>
+            <span id="gel-readout-status">Standby</span>
+          </div>
+          <div class="gel-lanes" id="gel-lanes">
+            <div class="gel-lane"><span class="lane-tag">AA</span><div class="band band-A"></div></div>
+            <div class="gel-lane"><span class="lane-tag">Aa</span><div class="band band-A"></div><div class="band band-a"></div></div>
+            <div class="gel-lane"><span class="lane-tag">aa</span><div class="band band-a"></div></div>
+            <div class="gel-lane" id="gel-lane-mut"><span class="lane-tag">A*</span><div class="band band-mut"></div></div>
+          </div>
+        </div>
+
+        <!-- Verdict Stamp Buttons -->
+        <div class="verdict-footer">
+          <div class="verdict-hint" id="verdict-hint">Sample at least 14 butterflies to stamp audit</div>
+          <div class="verdict-buttons">
+            <button type="button" id="btn-stamp-eq" class="stamp-btn stamp-eq" disabled>
+              Equilibrium
+            </button>
+            <button type="button" id="btn-stamp-ev" class="stamp-btn stamp-ev" disabled>
+              Evolving
+            </button>
+          </div>
+        </div>
+
+        <!-- Animated Ink Stamp Overlay -->
+        <div id="census-stamp" class="census-stamp hidden" aria-hidden="true">
+          <span id="census-stamp-text">EQUILIBRIUM VERIFIED</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Celebration / Next Generation Toast -->
+    <div id="gen-toast" class="gen-toast hidden">
+      <div class="gen-toast-badge" id="gen-toast-badge">VERIFIED</div>
+      <div class="gen-toast-body">
+        <div class="gen-toast-title" id="gen-toast-title">Generation 1 Complete!</div>
+        <p class="gen-toast-desc" id="gen-toast-desc"></p>
+      </div>
+      <button type="button" id="btn-next-gen" class="primary-btn">Next Gen →</button>
+    </div>
+
+    <!-- Title Overlay over Live Animated Meadow -->
+    <div id="title-overlay" class="overlay-backdrop">
+      <div class="editorial-card title-card">
+        <div class="card-kicker">POPULATION GENETICS FIELD AUDIT · 5 GENERATIONS</div>
+        <h1 class="game-title">Hardy-Weinberg<br>Island Census</h1>
+        <p class="title-lead">
+          Tally tagged sanctuary butterflies, compare live Punnett-area expectations
+          (<code>p² + 2pq + q² = 1</code>), and pinpoint which evolutionary force broke equilibrium.
+        </p>
+        <div class="legend-row">
+          <span class="legend-pill pill-AA">● AA Indigo</span>
+          <span class="legend-pill pill-Aa">● Aa Teal-Gold</span>
+          <span class="legend-pill pill-aa">● aa Amber</span>
+        </div>
+        <div class="title-actions">
+          <button type="button" id="btn-start-game" class="primary-btn start-cta" disabled>
+            Begin Census
+          </button>
+          <div class="best-score-line" id="title-best-score">High Score: 0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Investigation Modal (Pinpoint Broken HW Condition) -->
+    <div id="investigation-modal" class="overlay-backdrop hidden">
+      <div class="editorial-card inv-card">
+        <div class="card-kicker" id="inv-kicker">EVOLUTION DETECTED · FIELD INVESTIGATION</div>
+        <h2 class="modal-title" id="inv-title">Which Hardy-Weinberg Condition Broke?</h2>
+        <div class="clue-box">
+          <div class="clue-badge" id="inv-clue-title">Meadow Evidence</div>
+          <p class="clue-text" id="inv-clue-text"></p>
+          <div class="clue-metrics" id="inv-clue-metrics"></div>
+        </div>
+        <div class="condition-grid" id="condition-grid"></div>
+      </div>
+    </div>
+
+    <!-- Final Sanctuary Audit Report -->
+    <div id="report-modal" class="overlay-backdrop hidden">
+      <div class="editorial-card report-card">
+        <div class="card-kicker">SANCTUARY AUDIT DOSSIER · COMPLETE</div>
+        <h2 class="modal-title">5-Generation Genetics Report</h2>
+        <div class="report-summary-row">
+          <div class="summary-stat">
+            <span class="stat-label">FINAL SCORE</span>
+            <span class="stat-val" id="rep-score">0</span>
+          </div>
+          <div class="summary-stat">
+            <span class="stat-label">ACCURACY</span>
+            <span class="stat-val" id="rep-accuracy">0%</span>
+          </div>
+          <div class="summary-stat">
+            <span class="stat-label">HIGH SCORE</span>
+            <span class="stat-val" id="rep-highscore">0</span>
+          </div>
+        </div>
+        <div class="report-rows" id="report-rows"></div>
+        <div class="report-actions">
+          <button type="button" id="btn-replay" class="primary-btn">New Audit Run</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
