@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Savanna Energy Pyramid</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-wood: rgba(46, 28, 15, 0.88);
+      --bg-wood-solid: #2f1c0f;
+      --bg-parchment: rgba(252, 241, 214, 0.94);
+      --border-gold: #e3a73b;
+      --border-amber: rgba(244, 186, 79, 0.55);
+      --text-cream: #fff5df;
+      --text-gold: #ffd470;
+      --text-muted: #e2c89c;
+      --accent-green: #69c95d;
+      --accent-orange: #f58634;
+      --accent-red: #ef5350;
+      --shadow-deep: 0 8px 24px rgba(24, 12, 4, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2b180a;
+      font-family: 'VarelaRound', sans-serif;
+      color: var(--text-cream);
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay container: never blocks canvas except on interactive controls */
+    #ui-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--bg-wood);
+      border: 1.5px solid var(--border-amber);
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(4px);
+    }
+
+    .season-title {
+      font-family: 'Spectral', serif;
+      font-size: 17px;
+      color: var(--text-gold);
+      letter-spacing: 0.3px;
+    }
+
+    .weather-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(105, 201, 93, 0.22);
+      border: 1px solid rgba(105, 201, 93, 0.65);
+      color: #c5f7b8;
+    }
+
+    .weather-badge.drought {
+      background: rgba(239, 83, 80, 0.28);
+      border-color: rgba(255, 138, 101, 0.85);
+      color: #ffd0b5;
+      animation: pulseWarn 1.8s ease-in-out infinite;
+    }
+
+    @keyframes pulseWarn {
+      0%, 100% { box-shadow: 0 0 0 rgba(245, 134, 52, 0); }
+      50% { box-shadow: 0 0 12px rgba(245, 134, 52, 0.65); }
+    }
+
+    .score-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: #ffe28a;
+    }
+
+    .hud-btn {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-cream);
+      background: var(--bg-wood);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 7px 12px;
+      min-height: 36px;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(74, 46, 22, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Main Workspace Layout: Pyramid Stage (Left) + Control Dock (Right) */
+    #play-workspace {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 0;
+      padding: 6px 0;
+      pointer-events: none;
+    }
+
+    #control-dock {
+      width: 318px;
+      max-width: 36vw;
+      max-height: 100%;
+      overflow-y: auto;
+      background: var(--bg-wood);
+      border: 2px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 12px 13px;
+      box-shadow: var(--shadow-deep);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      backdrop-filter: blur(5px);
+    }
+
+    .dock-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(227, 167, 59, 0.35);
+      padding-bottom: 6px;
+    }
+
+    .dock-title {
+      font-family: 'Spectral', serif;
+      font-size: 18px;
+      color: var(--text-gold);
+      margin: 0;
+    }
+
+    .budget-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: #f9d89c;
+    }
+
+    .budget-tag.over {
+      color: #ff8a80;
+    }
+
+    .tier-card {
+      background: rgba(25, 14, 7, 0.56);
+      border: 1.5px solid rgba(227, 167, 59, 0.32);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .tier-card.status-ok {
+      border-color: rgba(105, 201, 93, 0.72);
+    }
+
+    .tier-card.status-warn {
+      border-color: rgba(245, 134, 52, 0.85);
+    }
+
+    .tier-card.status-starve {
+      border-color: rgba(239, 83, 80, 0.9);
+      background: rgba(66, 18, 14, 0.58);
+    }
+
+    .tier-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .tier-name {
+      font-size: 13px;
+      color: var(--text-gold);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tier-count {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: #ffffff;
+    }
+
+    .tier-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      gap: 6px;
+    }
+
+    .tier-sub strong {
+      font-family: 'SpaceMono', monospace;
+      color: #ffe28a;
+    }
+
+    .step-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .step-btn {
+      flex: 1;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--text-cream);
+      background: linear-gradient(180deg, #5d391c 0%, #3d2410 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 7px;
+      padding: 6px 4px;
+      min-height: 32px;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .step-btn:hover {
+      filter: brightness(1.18);
+    }
+
+    .step-btn:active {
+      transform: scale(0.96);
+    }
+
+    .step-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .math-strip {
+      background: rgba(18, 10, 4, 0.65);
+      border: 1px dashed rgba(244, 186, 79, 0.45);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #fce2aa;
+      text-align: center;
+    }
+
+    .primary-cta {
+      width: 100%;
+      font-family: 'Spectral', serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #2b1506;
+      background: linear-gradient(180deg, #ffd970 0%, #e59924 100%);
+      border: 2px solid #fff0b8;
+      border-radius: 11px;
+      padding: 10px 14px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 5px 16px rgba(229, 153, 36, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .primary-cta:active {
+      transform: translateY(1px);
+    }
+
+    .primary-cta:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    /* Bottom Objective Strip */
+    #bottom-strip {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      pointer-events: none;
+    }
+
+    .objective-chip {
+      background: var(--bg-wood);
+      border: 1.5px solid var(--border-amber);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 13px;
+      color: var(--text-cream);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      max-width: 62vw;
+    }
+
+    .objective-chip strong {
+      color: var(--text-gold);
+    }
+
+    /* Fullscreen Overlays (Title, Result, Guide) */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(42, 22, 8, 0.42), rgba(24, 12, 4, 0.72));
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .title-banner {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(180deg, rgba(52, 31, 15, 0.92) 0%, rgba(35, 20, 10, 0.95) 100%);
+      border: 2.5px solid var(--border-gold);
+      border-radius: 18px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: #f6bd59;
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-family: 'Spectral', serif;
+      font-size: clamp(32px, 4.5vw, 46px);
+      line-height: 1.1;
+      color: #ffe38f;
+      margin: 0 0 10px;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-desc {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #f4dfc0;
+      margin: 0 0 18px;
+    }
+
+    .rule-preview {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .rule-pill {
+      background: rgba(20, 11, 5, 0.6);
+      border: 1px solid rgba(227, 167, 59, 0.4);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12px;
+      color: #f7e4c1;
+    }
+
+    .rule-pill strong {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: #ffd470;
+      margin-bottom: 2px;
+    }
+
+    .modal-card {
+      max-width: 500px;
+      width: 100%;
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(50, 30, 15, 0.96) 0%, rgba(32, 18, 9, 0.98) 100%);
+      border: 2px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-card h2 {
+      font-family: 'Spectral', serif;
+      font-size: 26px;
+      color: #ffe28a;
+      margin: 0 0 8px;
+    }
+
+    .modal-card p {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #f3dfbe;
+      margin: 0 0 12px;
+    }
+
+    .stars-row {
+      font-size: 30px;
+      letter-spacing: 6px;
+      color: #ffd54f;
+      margin: 6px 0 10px;
+      text-shadow: 0 2px 10px rgba(255, 213, 79, 0.5);
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+
+    .result-stat {
+      background: rgba(18, 10, 4, 0.65);
+      border: 1px solid rgba(227, 167, 59, 0.35);
+      border-radius: 9px;
+      padding: 8px;
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .result-stat strong {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13.5px;
+      color: #fff2cf;
+      margin-top: 3px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .secondary-btn {
+      flex: 1;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      color: var(--text-cream);
+      background: rgba(66, 40, 19, 0.9);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+
+    .guide-list {
+      margin: 0 0 14px;
+      padding-left: 18px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #f3dfbe;
+    }
+
+    .guide-list li {
+      margin-bottom: 6px;
+    }
+
+    .guide-list strong {
+      color: #ffd470;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Compact Landscape Phone & Editor Pane Reflow */
+    @media (max-width: 900px), (max-height: 500px) {
+      #ui-layer {
+        padding: 6px 8px;
+      }
+      .hud-pill {
+        padding: 4px 8px;
+      }
+      .season-title {
+        font-size: 13px;
+      }
+      .hud-btn {
+        font-size: 12px;
+        padding: 4px 9px;
+        min-height: 30px;
+      }
+      #control-dock {
+        width: 280px;
+        max-width: 40vw;
+        padding: 7px 9px;
+        gap: 5px;
+      }
+      .dock-title {
+        font-size: 14px;
+      }
+      .tier-card {
+        padding: 5px 7px;
+        gap: 3px;
+      }
+      .tier-name {
+        font-size: 11.5px;
+      }
+      .tier-count {
+        font-size: 12px;
+      }
+      .tier-sub {
+        font-size: 10px;
+      }
+      .step-btn {
+        min-height: 28px;
+        font-size: 10.5px;
+        padding: 3px 2px;
+      }
+      .primary-cta {
+        font-size: 15px;
+        min-height: 36px;
+        padding: 6px 10px;
+      }
+      .objective-chip {
+        font-size: 11px;
+        padding: 4px 8px;
+      }
+      .title-banner {
+        padding: 14px 18px;
+      }
+      .title-desc {
+        font-size: 12.5px;
+        margin-bottom: 10px;
+      }
+      .rule-preview {
+        margin-bottom: 10px;
+      }
+    }
+
+    /* Short Landscape Phones (e.g. 844x390): 2x2 grid dock so zero controls clip or scroll */
+    @media (max-height: 460px) {
+      #control-dock {
+        width: 344px;
+        max-width: 44vw;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+        padding: 6px 8px;
+        overflow: visible;
+      }
+      .dock-header,
+      .math-strip,
+      #btn-run {
+        grid-column: 1 / -1;
+      }
+      .dock-header {
+        padding-bottom: 3px;
+      }
+      .tier-card {
+        padding: 5px 6px;
+        gap: 3px;
+      }
+      .tier-sub {
+        display: none;
+      }
+      .math-strip {
+        padding: 3px 6px;
+        font-size: 10px;
+      }
+      #btn-run {
+        min-height: 34px;
+        padding: 5px 8px;
+        font-size: 14px;
+      }
+      #bottom-strip {
+        display: none;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root">
+    <div id="ui-layer">
+      <!-- Top HUD -->
+      <div id="top-hud" class="hidden">
+        <div class="hud-group">
+          <div class="hud-pill interactive">
+            <span id="hud-season" class="season-title">Season 1 · Dawn Plains</span>
+            <span id="hud-weather" class="weather-badge">☀ 100% Sun</span>
+          </div>
+          <div class="hud-pill interactive">
+            <span style="font-size:12px;color:#e2c89c;">SCORE</span>
+            <span id="hud-score" class="score-value">0</span>
+          </div>
+        </div>
+        <div class="hud-group">
+          <button id="btn-guide" class="hud-btn interactive" type="button">? 10% Rule</button>
+          <button id="btn-mute" class="hud-btn interactive" type="button">🔊 Audio</button>
+        </div>
+      </div>
+
+      <!-- Main Workspace (Right Control Dock) -->
+      <div id="play-workspace" class="hidden">
+        <aside id="control-dock" class="interactive" aria-label="Reserve Resource Allocator">
+          <div class="dock-header">
+            <h2 class="dock-title">Reserve Budget</h2>
+            <span id="budget-label" class="budget-tag">200 / 300 ac</span>
+          </div>
+
+          <!-- Tier 3: Apex Predators -->
+          <div id="card-lions" class="tier-card">
+            <div class="tier-row-top">
+              <span class="tier-name">🦁 Apex Lions</span>
+              <span id="val-lions" class="tier-count">2 / 2</span>
+            </div>
+            <div class="tier-sub">
+              <span>Need: <strong id="need-lions">2,000</strong></span>
+              <span>Avail: <strong id="avail-lions">2,000 kcal</strong></span>
+            </div>
+            <div class="step-row">
+              <button class="step-btn" data-tier="lions" data-delta="-1" type="button">-1 Lion</button>
+              <button class="step-btn" data-tier="lions" data-delta="1" type="button">+1 Lion</button>
+            </div>
+          </div>
+
+          <!-- Tier 2: Primary Consumers -->
+          <div id="card-zebras" class="tier-card">
+            <div class="tier-row-top">
+              <span class="tier-name">🦓 Zebra Herd</span>
+              <span id="val-zebras" class="tier-count">20</span>
+            </div>
+            <div class="tier-sub">
+              <span>Need: <strong id="need-zebras">20,000</strong></span>
+              <span>Avail: <strong id="avail-zebras">20,000 kcal</strong></span>
+            </div>
+            <div class="step-row">
+              <button class="step-btn" data-tier="zebras" data-delta="-10" type="button">-10</button>
+              <button class="step-btn" data-tier="zebras" data-delta="-1" type="button">-1</button>
+              <button class="step-btn" data-tier="zebras" data-delta="1" type="button">+1</button>
+              <button class="step-btn" data-tier="zebras" data-delta="10" type="button">+10</button>
+            </div>
+          </div>
+
+          <!-- Tier 1: Producers -->
+          <div id="card-grass" class="tier-card">
+            <div class="tier-row-top">
+              <span class="tier-name">🌾 Sunlit Grass</span>
+              <span id="val-grass" class="tier-count">200 ac</span>
+            </div>
+            <div class="tier-sub">
+              <span>Yield: <strong id="yield-grass">1,000/ac</strong></span>
+              <span>Total: <strong id="total-grass">200k kcal</strong></span>
+            </div>
+            <div class="step-row">
+              <button class="step-btn" data-tier="grass" data-delta="-100" type="button">-100</button>
+              <button class="step-btn" data-tier="grass" data-delta="-10" type="button">-10</button>
+              <button class="step-btn" data-tier="grass" data-delta="10" type="button">+10</button>
+              <button class="step-btn" data-tier="grass" data-delta="100" type="button">+100</button>
+            </div>
+          </div>
+
+          <!-- Emergency Drought Feed -->
+          <div id="card-feed" class="tier-card">
+            <div class="tier-row-top">
+              <span class="tier-name">🧺 Emergency Feed</span>
+              <span id="val-feed" class="tier-count">0 / 1</span>
+            </div>
+            <div class="tier-sub">
+              <span>Drought Buffer</span>
+              <strong id="bonus-feed">+0 kcal</strong>
+            </div>
+            <div class="step-row">
+              <button class="step-btn" data-tier="feed" data-delta="-1" type="button">-1 Bale</button>
+              <button class="step-btn" data-tier="feed" data-delta="1" type="button">+1 Bale (+10k)</button>
+            </div>
+          </div>
+
+          <div id="math-strip" class="math-strip">
+            200k kcal × 10% → 20k × 10% → 2k kcal
+          </div>
+
+          <button id="btn-run" class="primary-cta" type="button">▶ RUN SEASON</button>
+        </aside>
+      </div>
+
+      <!-- Bottom Objective Strip -->
+      <div id="bottom-strip" class="hidden">
+        <div id="objective-text" class="objective-chip">
+          <strong>Goal:</strong> Sustain 2 Apex Lions while managing 90% metabolic heat loss at each trophic tier.
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="modal-backdrop">
+      <div class="title-banner interactive">
+        <div class="title-kicker">Ecology &amp; Trophic Energy Lab · G6–G11</div>
+        <h1 class="title-heading">Savanna Energy Pyramid</h1>
+        <p class="title-desc">
+          As Reserve Director, budget sunlit grassland plots and zebra herds to sustain a pride of apex lions—while surviving droughts and 90% metabolic heat loss!
+        </p>
+        <div class="rule-preview">
+          <div class="rule-pill"><strong>100% Base</strong>100 Acres Grass<br>100,000 kcal</div>
+          <div class="rule-pill"><strong>10% Transfer</strong>10 Zebras<br>10,000 kcal</div>
+          <div class="rule-pill"><strong>1% Apex</strong>1 Lion<br>1,000 kcal</div>
+        </div>
+        <button id="btn-start" class="primary-cta" type="button">START RESERVE</button>
+      </div>
+    </div>
+
+    <!-- Season Result Modal -->
+    <div id="result-overlay" class="modal-backdrop hidden">
+      <div class="modal-card interactive">
+        <h2 id="res-title">Season Sustained!</h2>
+        <div id="res-stars" class="stars-row">★★★</div>
+        <p id="res-body">Your savanna ecosystem balanced the 10% energy transfer cleanly.</p>
+        <div class="result-grid">
+          <div class="result-stat">Producers<strong id="res-grass">200k kcal</strong></div>
+          <div class="result-stat">Zebras (10%)<strong id="res-zebras">20k kcal</strong></div>
+          <div class="result-stat">Lions (1%)<strong id="res-lions">2k kcal</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-retry" class="secondary-btn" type="button">Adjust Plan</button>
+          <button id="btn-next" class="primary-cta" style="flex:1.4;" type="button">Next Season →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10% Rule Educational Guide Modal -->
+    <div id="guide-overlay" class="modal-backdrop hidden">
+      <div class="modal-card interactive">
+        <h2>The 10% Rule of Energy Transfer</h2>
+        <p>In every ecosystem, energy flows upward through trophic levels—but most is lost along the way:</p>
+        <ul class="guide-list">
+          <li><strong>90% Metabolic Heat Loss:</strong> Organisms burn ~90% of their energy moving, breathing, and maintaining body heat. Only <strong>10%</strong> becomes biomass available to the next tier.</li>
+          <li><strong>10× &amp; 100× Scaling:</strong> Sustaining <strong>1 Lion</strong> (1,000 kcal) requires <strong>10 Zebras</strong> (10,000 kcal), which require <strong>100 Acres of Sunlit Grass</strong> (100,000 kcal). Adding +2 lions needs +20 zebras and +200 acres!</li>
+          <li><strong>Droughts &amp; Cascading Collapse:</strong> Droughts slash grassland kcal output per acre. If producers fall short, zebras starve first, triggering an apex lion collapse unless you buffer extra acres or deploy <strong>Emergency Feed (+10,000 kcal/bale)</strong>.</li>
+        </ul>
+        <button id="btn-close-guide" class="primary-cta" type="button">Got It — Back to Reserve</button>
+      </div>
+    </div>
+  </div>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

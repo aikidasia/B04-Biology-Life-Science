@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Kelp Cascade</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralTitle';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaBody';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMonoHUD';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #062124;
+      --panel-bg: rgba(7, 34, 38, 0.86);
+      --panel-bg-strong: rgba(5, 25, 29, 0.94);
+      --panel-border: rgba(114, 212, 180, 0.36);
+      --brass-border: rgba(235, 186, 94, 0.58);
+      --emerald: #48d6a1;
+      --emerald-bright: #7af0c2;
+      --amber: #f2b857;
+      --amber-bright: #ffd98a;
+      --urchin: #b680ff;
+      --coral-warn: #ff7b61;
+      --text-main: #eef9f4;
+      --text-dim: #a5cfc4;
+      --shadow-soft: 0 8px 28px rgba(2, 14, 17, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'VarelaBody', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Fullscreen diegetic UI layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==================== TITLE OVERLAY ==================== */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 42%, rgba(8, 44, 46, 0.35) 0%, rgba(4, 22, 26, 0.78) 100%);
+      padding: 20px;
+    }
+
+    .title-frame {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(165deg, rgba(8, 39, 43, 0.92), rgba(5, 24, 28, 0.94));
+      border: 1.5px solid var(--brass-border);
+      border-radius: 18px;
+      box-shadow: 0 20px 56px rgba(1, 10, 14, 0.72), inset 0 1px 0 rgba(255, 232, 178, 0.18);
+      padding: 28px 30px 26px;
+      text-align: center;
+      position: relative;
+    }
+
+    .title-badge {
+      display: inline-block;
+      font-family: 'SpaceMonoHUD', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--amber);
+      background: rgba(242, 184, 87, 0.13);
+      border: 1px solid rgba(242, 184, 87, 0.36);
+      border-radius: 999px;
+      padding: 5px 14px;
+      margin-bottom: 12px;
+    }
+
+    .title-heading {
+      font-family: 'SpectralTitle', Georgia, serif;
+      font-size: clamp(36px, 6vw, 54px);
+      line-height: 1.04;
+      margin: 0 0 10px;
+      background: linear-gradient(180deg, #fff5d6 0%, #7af0c2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .title-subtitle {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--text-dim);
+      margin: 0 auto 18px;
+      max-width: 460px;
+    }
+
+    .cascade-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      padding: 10px 14px;
+      background: rgba(4, 20, 23, 0.65);
+      border: 1px solid rgba(114, 212, 180, 0.22);
+      border-radius: 12px;
+      font-size: 13px;
+    }
+
+    .cascade-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+    }
+    .cascade-step.otter { color: var(--amber-bright); }
+    .cascade-step.urchin { color: var(--urchin); }
+    .cascade-step.kelp { color: var(--emerald-bright); }
+    .cascade-step.fish { color: #8ad8ff; }
+    .cascade-arrow { color: rgba(238, 249, 244, 0.45); font-family: 'SpaceMonoHUD', monospace; }
+
+    .primary-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      border: 1.5px solid #ffd98a;
+      background: linear-gradient(180deg, #2da87c 0%, #176d53 100%);
+      color: #fffef8;
+      font-family: 'SpectralTitle', Georgia, serif;
+      font-size: 21px;
+      letter-spacing: 0.03em;
+      padding: 13px 34px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(7, 46, 36, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: transform 0.12s ease, filter 0.12s ease;
+      min-height: 48px;
+    }
+    .primary-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    .primary-btn:active { transform: translateY(1px) scale(0.98); }
+
+    .title-controls-hint {
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: var(--text-dim);
+      opacity: 0.9;
+    }
+
+    /* ==================== GAMEPLAY HUD ==================== */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 7px 12px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-year-pill {
+      border-color: var(--brass-border);
+      padding: 7px 14px;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .stat-value {
+      font-family: 'SpaceMonoHUD', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stat-value.emerald { color: var(--emerald-bright); }
+    .stat-value.amber { color: var(--amber-bright); }
+    .stat-value.urchin { color: var(--urchin); }
+    .stat-value.cyan { color: #8ad8ff; }
+
+    .year-progress-wrap {
+      width: 84px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .year-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--amber), var(--emerald-bright));
+      border-radius: 999px;
+      transition: width 0.15s linear;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      border-radius: 10px;
+      min-width: 40px;
+      height: 40px;
+      padding: 0 11px;
+      font-family: 'SpaceMonoHUD', monospace;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: var(--shadow-soft);
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .icon-btn:hover { background: rgba(18, 68, 72, 0.95); border-color: var(--amber); }
+
+    /* Hazard / Event Banner */
+    #hazard-banner {
+      align-self: center;
+      margin-top: 8px;
+      background: linear-gradient(90deg, rgba(84, 24, 18, 0.9), rgba(114, 44, 22, 0.92), rgba(84, 24, 18, 0.9));
+      border: 1px solid rgba(255, 160, 120, 0.65);
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff3e6;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+      letter-spacing: 0.02em;
+      text-align: center;
+      max-width: 92vw;
+    }
+
+    #hazard-banner.positive {
+      background: linear-gradient(90deg, rgba(13, 66, 54, 0.9), rgba(22, 96, 76, 0.92), rgba(13, 66, 54, 0.9));
+      border-color: rgba(122, 240, 194, 0.65);
+    }
+
+    /* Bottom Tool Dock */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .objective-chip {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 13px;
+      max-width: 310px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: var(--text-dim);
+      box-shadow: var(--shadow-soft);
+    }
+    .objective-chip strong {
+      color: var(--amber-bright);
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 2px;
+    }
+
+    .tool-dock {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      margin-left: auto;
+    }
+
+    .tool-btn {
+      position: relative;
+      pointer-events: auto;
+      cursor: pointer;
+      background: var(--panel-bg-strong);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 13px;
+      padding: 8px 12px;
+      min-width: 112px;
+      min-height: 52px;
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: var(--shadow-soft);
+      overflow: hidden;
+      transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .tool-btn:hover { border-color: var(--amber); background: rgba(12, 50, 54, 0.95); }
+    .tool-btn:active { transform: scale(0.97); }
+    .tool-btn.active {
+      border-color: var(--amber-bright);
+      background: linear-gradient(180deg, rgba(24, 88, 76, 0.95), rgba(10, 44, 46, 0.96));
+      box-shadow: 0 0 0 2px rgba(242, 184, 87, 0.25), var(--shadow-soft);
+    }
+    .tool-btn.on-cooldown {
+      opacity: 0.72;
+    }
+
+    .tool-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 6px;
+    }
+    .tool-name {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+    .tool-key {
+      font-family: 'SpaceMonoHUD', monospace;
+      font-size: 10px;
+      color: var(--amber);
+      background: rgba(242, 184, 87, 0.15);
+      border: 1px solid rgba(242, 184, 87, 0.32);
+      border-radius: 5px;
+      padding: 1px 5px;
+    }
+    .tool-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .tool-cd-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3.5px;
+      width: 0%;
+      background: var(--amber);
+      transition: width 0.08s linear;
+    }
+
+    /* ==================== YEAR SUMMARY / DASHBOARD / GRANTS MODAL ==================== */
+    #modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      pointer-events: auto;
+      background: rgba(3, 16, 20, 0.76);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      width: min(860px, 100%);
+      max-height: calc(100dvh - 28px);
+      overflow-y: auto;
+      background: linear-gradient(170deg, rgba(8, 39, 43, 0.97), rgba(5, 22, 26, 0.98));
+      border: 1.5px solid var(--brass-border);
+      border-radius: 18px;
+      padding: 20px 24px 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(114, 212, 180, 0.22);
+      padding-bottom: 12px;
+    }
+
+    .modal-title {
+      font-family: 'SpectralTitle', Georgia, serif;
+      font-size: clamp(24px, 3.6vw, 32px);
+      margin: 0 0 4px;
+      color: #fff6dc;
+    }
+
+    .modal-insight {
+      font-size: 14px;
+      color: var(--emerald-bright);
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .grade-badge {
+      font-family: 'SpaceMonoHUD', monospace;
+      font-size: 13px;
+      color: var(--amber-bright);
+      background: rgba(242, 184, 87, 0.14);
+      border: 1px solid var(--brass-border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .chart-box, .snapshot-box {
+      background: rgba(4, 20, 24, 0.72);
+      border: 1px solid rgba(114, 212, 180, 0.24);
+      border-radius: 13px;
+      padding: 12px 14px;
+    }
+
+    .box-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'SpaceMonoHUD', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+
+    #timeline-canvas {
+      width: 100%;
+      height: 168px;
+      display: block;
+      border-radius: 8px;
+    }
+
+    .chart-legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .snapshot-img {
+      width: 100%;
+      height: 118px;
+      object-fit: cover;
+      border-radius: 9px;
+      border: 1px solid rgba(114, 212, 180, 0.3);
+      background: #062124;
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .summary-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .metric-mini {
+      background: rgba(10, 44, 48, 0.65);
+      border: 1px solid rgba(114, 212, 180, 0.2);
+      border-radius: 8px;
+      padding: 6px 9px;
+    }
+    .metric-mini .m-lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-dim);
+    }
+    .metric-mini .m-val {
+      font-family: 'SpaceMonoHUD', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* Ecosystem Grants Section */
+    .grants-heading {
+      font-family: 'SpectralTitle', Georgia, serif;
+      font-size: 19px;
+      color: var(--amber-bright);
+      margin: 0 0 10px;
+    }
+
+    .grants-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .grant-card {
+      cursor: pointer;
+      text-align: left;
+      background: rgba(8, 43, 46, 0.85);
+      border: 1.5px solid rgba(114, 212, 180, 0.32);
+      border-radius: 12px;
+      padding: 12px 13px;
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .grant-card:hover {
+      border-color: var(--amber-bright);
+      background: rgba(16, 68, 66, 0.92);
+      transform: translateY(-2px);
+    }
+    .grant-card.selected {
+      border-color: var(--emerald-bright);
+      background: rgba(20, 88, 72, 0.95);
+      box-shadow: 0 0 0 2px rgba(122, 240, 194, 0.3);
+    }
+    .grant-tag {
+      font-family: 'SpaceMonoHUD', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber);
+    }
+    .grant-name {
+      font-family: 'SpectralTitle', Georgia, serif;
+      font-size: 16px;
+      color: #fff8e6;
+    }
+    .grant-desc {
+      font-size: 12.5px;
+      line-height: 1.38;
+      color: var(--text-dim);
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Responsive adjustments for editor pane (~820px) & mobile landscape (844x390) */
+    @media (max-width: 860px) {
+      .hud-pill { padding: 5px 9px; gap: 8px; }
+      .stat-value { font-size: 13px; }
+      .stat-label { font-size: 9px; }
+      .tool-btn { min-width: 96px; padding: 6px 9px; min-height: 46px; }
+      .tool-name { font-size: 12px; }
+      .objective-chip { max-width: 220px; font-size: 11.5px; padding: 6px 10px; }
+    }
+
+    @media (max-width: 720px), (max-height: 460px) {
+      #ui-layer { padding: 8px 10px; }
+      .hud-year-pill { margin-left: 44px; } /* Clear host Play menu top-left on mobile */
+      .objective-chip { display: none; }
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .grants-grid { grid-template-columns: 1fr; }
+      .title-frame { padding: 18px 20px; }
+      .title-subtitle { font-size: 13.5px; margin-bottom: 12px; }
+      .cascade-strip { margin-bottom: 14px; font-size: 12px; }
+      .tool-key { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="ui-layer" class="hidden">
+    <div id="hud-top">
+      <div class="hud-cluster">
+        <div class="hud-pill hud-year-pill">
+          <div class="stat-item">
+            <span class="stat-label">Survey Year</span>
+            <span class="stat-value amber" id="hud-year">Year 1 / 5</span>
+            <div class="year-progress-wrap"><div class="year-progress-fill" id="hud-year-bar"></div></div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div class="stat-item">
+            <span class="stat-label">Kelp Canopy</span>
+            <span class="stat-value emerald" id="hud-kelp">18%</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Urchins</span>
+            <span class="stat-value urchin" id="hud-urchins">56</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Otters</span>
+            <span class="stat-value amber" id="hud-otters">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Fish</span>
+            <span class="stat-value cyan" id="hud-fish">8</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">CO₂ Saved</span>
+            <span class="stat-value emerald" id="hud-carbon">0t</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)">SFX ON</button>
+        <button class="icon-btn" id="btn-pause" title="Pause (P)">PAUSE</button>
+      </div>
+    </div>
+
+    <div id="hazard-banner" class="hidden"></div>
+
+    <div id="hud-bottom">
+      <div class="objective-chip" id="hud-objective">
+        <strong>Field Objective</strong>
+        <span id="hud-objective-text">Release sea otters near purple urchin barrens to start the trophic cascade.</span>
+      </div>
+
+      <div class="tool-dock" id="tool-dock">
+        <button class="tool-btn active" data-tool="otter" id="tool-otter">
+          <div class="tool-top-row">
+            <span class="tool-name">Sea Otter</span>
+            <span class="tool-key">1</span>
+          </div>
+          <span class="tool-sub" id="tool-otter-sub">Release pod</span>
+          <div class="tool-cd-bar" id="cd-otter"></div>
+        </button>
+
+        <button class="tool-btn" data-tool="drone" id="tool-drone">
+          <div class="tool-top-row">
+            <span class="tool-name">Spore Drone</span>
+            <span class="tool-key">2</span>
+          </div>
+          <span class="tool-sub" id="tool-drone-sub">Reseed rock</span>
+          <div class="tool-cd-bar" id="cd-drone"></div>
+        </button>
+
+        <button class="tool-btn" data-tool="sonar" id="tool-sonar">
+          <div class="tool-top-row">
+            <span class="tool-name">Sonar Ping</span>
+            <span class="tool-key">3</span>
+          </div>
+          <span class="tool-sub" id="tool-sonar-sub">Track &amp; boost</span>
+          <div class="tool-cd-bar" id="cd-sonar"></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay (over live animated kelp reef) -->
+  <div id="title-overlay">
+    <div class="title-frame">
+      <div class="title-badge">Pacific Reef Restoration Sim · 5-Year Study</div>
+      <h1 class="title-heading">Kelp Cascade</h1>
+      <p class="title-subtitle">
+        Pilot your coastal survey skiff across a dying urchin barren. Reintroduce sea otters, deploy spore drones, and watch a living trophic cascade rebuild the emerald kelp forest.
+      </p>
+      <div class="cascade-strip">
+        <span class="cascade-step otter">Sea Otters ↑</span>
+        <span class="cascade-arrow">→</span>
+        <span class="cascade-step urchin">Urchins ↓</span>
+        <span class="cascade-arrow">→</span>
+        <span class="cascade-step kelp">Giant Kelp ↑</span>
+        <span class="cascade-arrow">→</span>
+        <span class="cascade-step fish">Fish &amp; CO₂ ↑</span>
+      </div>
+      <button class="primary-btn" id="btn-start">Launch Survey Skiff</button>
+      <div class="title-controls-hint" id="title-controls-hint">
+        WASD / Arrows to steer · Space or Click to deploy active tool · 1 / 2 / 3 to switch tools
+      </div>
+    </div>
+  </div>
+
+  <!-- Between-Year Data Dashboard, Grants & Final 5-Year Report Modal -->
+  <div id="modal-overlay" class="hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="modal-title">Year 1 Field Report</h2>
+          <p class="modal-insight" id="modal-insight"></p>
+        </div>
+        <div class="grade-badge" id="modal-badge">Restoration Score: 0</div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="chart-box">
+          <div class="box-heading">
+            <span>Trophic Cascade Timeline</span>
+            <span id="chart-year-span">Years 0–1</span>
+          </div>
+          <canvas id="timeline-canvas" width="460" height="168"></canvas>
+          <div class="chart-legend">
+            <span><i class="legend-dot" style="background:#b680ff"></i>Urchins</span>
+            <span><i class="legend-dot" style="background:#56e8af"></i>Kelp Canopy %</span>
+            <span><i class="legend-dot" style="background:#f2b857"></i>Fish Schools</span>
+            <span><i class="legend-dot" style="background:#6cd4ff"></i>Carbon (t)</span>
+          </div>
+        </div>
+
+        <div class="snapshot-box">
+          <div class="box-heading">
+            <span>Underwater Snapshot</span>
+            <span id="snapshot-status">Reef Survey</span>
+          </div>
+          <img id="snapshot-img" class="snapshot-img" alt="Underwater reef snapshot">
+          <div class="summary-metrics" id="summary-metrics"></div>
+        </div>
+      </div>
+
+      <div id="grants-section">
+        <h3 class="grants-heading" id="grants-heading">Ecosystem Grant Awarded — Choose 1 Upgrade</h3>
+        <div class="grants-grid" id="grants-grid"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="primary-btn" id="btn-modal-next">Begin Year 2</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

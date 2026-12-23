@@ -1,0 +1,80 @@
+import { SpeciesId, SpeciesSpec } from './types';
+
+export const MAX_YEARS = 150;
+export const COLUMN_COUNT = 26;
+export const BASE_YEARS_PER_SECOND = 1.25; // 150 years takes ~120s at 1x, ~12s at 10x
+
+export const SPECIES_ORDER: SpeciesId[] = ['lichen', 'grass', 'shrub', 'pine', 'oak'];
+
+export const SPECIES: Record<SpeciesId, SpeciesSpec> = {
+  lichen: {
+    id: 'lichen',
+    name: 'Lichens & Moss',
+    textureKey: 'lichen_moss',
+    minSoil: 0,
+    minShade: 0,
+    shadeTolerant: true,
+    soilBuildRate: 2.35,
+    nutrientRate: 1.9,
+    canopyContribution: 0.4,
+    growthRate: 0.24,
+    maxHeightPx: 42,
+    tooltip: 'Pioneer species: grows directly on bare basalt, secreting acids that weather lava rock into thin soil.',
+  },
+  grass: {
+    id: 'grass',
+    name: 'Meadow Grass',
+    textureKey: 'meadow_grass',
+    minSoil: 12,
+    minShade: 0,
+    shadeTolerant: false,
+    soilBuildRate: 2.0,
+    nutrientRate: 2.4,
+    canopyContribution: 1.0,
+    growthRate: 0.28,
+    maxHeightPx: 66,
+    tooltip: 'Needs 12% soil & sunlight. Deep fibrous roots trap moisture and enrich organic humus.',
+  },
+  shrub: {
+    id: 'shrub',
+    name: 'Hardy Shrubs',
+    textureKey: 'hardy_shrub',
+    minSoil: 28,
+    minShade: 0,
+    shadeTolerant: false,
+    soilBuildRate: 1.65,
+    nutrientRate: 2.2,
+    canopyContribution: 2.2,
+    growthRate: 0.18,
+    maxHeightPx: 88,
+    tooltip: 'Needs 28% soil. Woody branches shelter young tree seedlings and stabilize volcanic slopes.',
+  },
+  pine: {
+    id: 'pine',
+    name: 'Pioneer Pines',
+    textureKey: 'pioneer_pine',
+    minSoil: 45,
+    minShade: 0,
+    shadeTolerant: false,
+    soilBuildRate: 1.15,
+    nutrientRate: 1.4,
+    canopyContribution: 4.5,
+    growthRate: 0.13,
+    maxHeightPx: 185,
+    tooltip: 'Needs 45% soil & sun. Fast-growing canopy trees that cast shade—watch for bark beetles in monocultures!',
+  },
+  oak: {
+    id: 'oak',
+    name: 'Climax Oaks',
+    textureKey: 'climax_oak',
+    minSoil: 65,
+    minShade: 0,
+    shadeTolerant: true,
+    soilBuildRate: 1.1,
+    nutrientRate: 1.9,
+    canopyContribution: 6.2,
+    growthRate: 0.085,
+    maxHeightPx: 215,
+    tooltip: 'Needs 65% soil. Shade-tolerant broadleaf giants that anchor a resilient Climax Woodland and attract fauna.',
+  },
+};

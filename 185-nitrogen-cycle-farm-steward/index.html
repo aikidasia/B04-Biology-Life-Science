@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Nitrogen Cycle Farm Steward</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f7eed6;
+      --parchment-deep: #ead9b3;
+      --wood-dark: #4a301d;
+      --wood-mid: #6e4829;
+      --wood-light: #96663d;
+      --ink: #342113;
+      --ink-muted: #634934;
+      --leaf: #4a8c3c;
+      --leaf-bright: #6ab547;
+      --gold: #d99b26;
+      --water: #2b8ca6;
+      --danger: #c74336;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2b2118;
+      font-family: 'VarelaRound', Georgia, sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(10px, var(--safe-top))
+        max(12px, var(--safe-right))
+        max(10px, var(--safe-bottom))
+        max(12px, var(--safe-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Pastoral wood & parchment plates */
+    .plate {
+      background: linear-gradient(180deg, var(--parchment) 0%, var(--parchment-deep) 100%);
+      border: 2.5px solid var(--wood-dark);
+      border-radius: 12px;
+      box-shadow:
+        0 3px 0 var(--wood-dark),
+        0 6px 14px rgba(28, 16, 8, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      color: var(--ink);
+    }
+
+    /* Top HUD */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      font-size: 14px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .hud-title-badge {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--wood-dark);
+    }
+
+    .weather-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(74, 48, 29, 0.12);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--wood-dark);
+    }
+
+    .weather-tag.warn {
+      background: rgba(199, 67, 54, 0.18);
+      color: #8f2318;
+    }
+
+    .meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .meter-track {
+      width: 84px;
+      height: 12px;
+      background: rgba(52, 33, 19, 0.22);
+      border: 1.5px solid var(--wood-dark);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #2b8ca6, #4ec0cf);
+      transition: width 0.2s ease, background 0.3s ease;
+    }
+
+    .meter-fill.warn {
+      background: linear-gradient(90deg, #d99b26, #e6be4c);
+    }
+
+    .meter-fill.danger {
+      background: linear-gradient(90deg, #b83327, #e05a47);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 38px;
+      min-height: 38px;
+      padding: 6px 10px;
+      border: 2.5px solid var(--wood-dark);
+      border-radius: 10px;
+      background: linear-gradient(180deg, var(--parchment) 0%, var(--parchment-deep) 100%);
+      box-shadow: 0 2.5px 0 var(--wood-dark);
+      color: var(--ink);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.08s ease;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 0.5px 0 var(--wood-dark);
+    }
+
+    /* Bottom Dock */
+    #hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    #tip-banner {
+      pointer-events: none;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(52, 33, 19, 0.84);
+      border: 1.5px solid rgba(247, 238, 214, 0.45);
+      color: #fdf6e3;
+      font-size: 13px;
+      text-align: center;
+      max-width: min(92vw, 760px);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    }
+
+    #tool-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 8px;
+      background: linear-gradient(180deg, #7c512f 0%, #56351d 100%);
+      border: 2.5px solid #2e1b0e;
+      border-radius: 14px;
+      box-shadow:
+        0 4px 0 #2e1b0e,
+        0 8px 18px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 224, 180, 0.3);
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .tool-btn {
+      position: relative;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 84px;
+      min-height: 52px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      border: 2px solid var(--wood-dark);
+      background: linear-gradient(180deg, #faf3e0 0%, #e7d4a8 100%);
+      box-shadow: 0 2.5px 0 #342113;
+      color: var(--ink);
+      font-family: 'VarelaRound', sans-serif;
+      transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .tool-btn:hover {
+      background: linear-gradient(180deg, #fffaf0 0%, #f1e1bc 100%);
+    }
+
+    .tool-btn:active {
+      transform: translateY(2px);
+    }
+
+    .tool-btn.active {
+      border-color: #2f7d24;
+      background: linear-gradient(180deg, #eef9e1 0%, #cfeab0 100%);
+      box-shadow: 0 0 0 2px #6ab547, 0 2.5px 0 #24571c;
+      transform: translateY(-2px);
+    }
+
+    .tool-btn.caution.active {
+      border-color: #b85d19;
+      background: linear-gradient(180deg, #fff2df 0%, #f7d5a8 100%);
+      box-shadow: 0 0 0 2px #e88c38, 0 2.5px 0 #6e370e;
+    }
+
+    .tool-key {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-size: 10px;
+      color: var(--ink-muted);
+      opacity: 0.85;
+    }
+
+    .tool-name {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .tool-meta {
+      font-size: 11px;
+      color: var(--ink-muted);
+      line-height: 1.15;
+      margin-top: 2px;
+    }
+
+    /* Fullscreen Modals (Title, Upgrades, Game Over, Victory, Guide) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(31, 20, 11, 0.45);
+      pointer-events: auto;
+      z-index: 30;
+    }
+
+    .modal-backdrop.title-mode {
+      background: linear-gradient(
+        180deg,
+        rgba(38, 25, 13, 0.18) 0%,
+        rgba(38, 25, 13, 0.38) 100%
+      );
+    }
+
+    .modal-card {
+      width: min(92vw, 580px);
+      max-height: 88dvh;
+      overflow-y: auto;
+      padding: 22px 24px;
+      text-align: center;
+      position: relative;
+    }
+
+    .modal-card.wide {
+      width: min(94vw, 740px);
+    }
+
+    .modal-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(24px, 4vw, 38px);
+      line-height: 1.12;
+      margin: 0 0 8px 0;
+      color: var(--wood-dark);
+    }
+
+    .modal-subtitle {
+      font-size: clamp(13px, 1.8vw, 16px);
+      line-height: 1.45;
+      color: var(--ink-muted);
+      margin: 0 0 16px 0;
+    }
+
+    .cycle-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 0 18px 0;
+    }
+
+    .cycle-pill {
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(74, 48, 29, 0.09);
+      border: 1.5px solid rgba(74, 48, 29, 0.28);
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .primary-btn {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 10px 28px;
+      border-radius: 12px;
+      border: 2.5px solid #234d1a;
+      background: linear-gradient(180deg, #74bf4b 0%, #4d9132 100%);
+      box-shadow: 0 4px 0 #234d1a, 0 6px 14px rgba(0, 0, 0, 0.25);
+      color: #fffdf5;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 20px;
+      letter-spacing: 0.3px;
+      text-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #234d1a;
+    }
+
+    /* Upgrades grid */
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px 0;
+      text-align: left;
+    }
+
+    .upgrade-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 11px;
+      background: rgba(255, 250, 238, 0.85);
+      border: 2px solid var(--wood-light);
+    }
+
+    .upgrade-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .upgrade-name {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--wood-dark);
+    }
+
+    .upgrade-lvl {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--leaf);
+      white-space: nowrap;
+    }
+
+    .upgrade-desc {
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    .buy-btn {
+      cursor: pointer;
+      width: 100%;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 2px solid var(--wood-dark);
+      background: linear-gradient(180deg, #f3ca58 0%, #d49622 100%);
+      box-shadow: 0 2px 0 var(--wood-dark);
+      color: var(--wood-dark);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .buy-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+      background: #cfc2a9;
+      box-shadow: none;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 10px 0 14px 0;
+    }
+
+    .stat-chip {
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(74, 48, 29, 0.1);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .edu-callout {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(43, 140, 166, 0.12);
+      border: 1.5px solid rgba(43, 140, 166, 0.4);
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: #1c4e5c;
+      margin: 0 0 14px 0;
+      text-align: left;
+    }
+
+    .edu-callout.danger {
+      background: rgba(199, 67, 54, 0.12);
+      border-color: rgba(199, 67, 54, 0.4);
+      color: #7d1f16;
+    }
+
+    /* Compact landscape phone adjustments (844x390 etc.) */
+    @media (max-height: 480px), (max-width: 860px) {
+      #ui-layer {
+        padding:
+          max(6px, var(--safe-top))
+          max(8px, var(--safe-right))
+          max(6px, var(--safe-bottom))
+          max(8px, var(--safe-left));
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        font-size: 12px;
+        gap: 5px;
+      }
+      .hud-title-badge {
+        font-size: 13px;
+      }
+      .weather-tag {
+        font-size: 11px;
+        padding: 2px 6px;
+      }
+      .meter-track {
+        width: 58px;
+        height: 10px;
+      }
+      .icon-btn {
+        min-width: 34px;
+        min-height: 34px;
+        padding: 4px 7px;
+        font-size: 12px;
+      }
+      #tip-banner {
+        font-size: 11.5px;
+        padding: 3px 10px;
+      }
+      #tool-dock {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .tool-btn {
+        min-width: 72px;
+        min-height: 44px;
+        padding: 4px 6px;
+      }
+      .tool-name {
+        font-size: 12px;
+      }
+      .tool-meta {
+        font-size: 10px;
+      }
+      .modal-card {
+        padding: 14px 16px;
+      }
+      .upgrade-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .upgrade-card {
+        padding: 8px;
+      }
+      .upgrade-name {
+        font-size: 14px;
+      }
+      .upgrade-desc {
+        font-size: 11px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .upgrade-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD (visible during gameplay) -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-group">
+        <div class="plate hud-pill">
+          <span id="hud-season" class="hud-title-badge">Season 1/6</span>
+          <span id="hud-weather" class="weather-tag">Gentle Rain</span>
+          <span id="hud-timer" style="font-weight:700;">35s</span>
+        </div>
+        <div class="plate hud-pill">
+          <span>Coins: <strong id="hud-coins">$45</strong></span>
+          <span style="opacity:0.35">|</span>
+          <span>Yield: <strong id="hud-score">0</strong></span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="plate hud-pill">
+          <div class="meter-wrap">
+            <span>Pond O₂</span>
+            <div class="meter-track"><div id="hud-do-fill" class="meter-fill"></div></div>
+            <strong id="hud-do-val">92%</strong>
+          </div>
+        </div>
+        <button id="btn-help" class="icon-btn" type="button" aria-label="Field Guide">?</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound">SFX</button>
+      </div>
+    </div>
+
+    <!-- Bottom Tool Dock (visible during gameplay) -->
+    <div id="hud-bottom" class="hidden">
+      <div id="tip-banner">Tip: Plant Clover to fix atmospheric N₂ into soil nitrates, then rotate to Wheat!</div>
+      <div id="tool-dock" role="toolbar" aria-label="Farm Tools">
+        <button class="tool-btn active" data-tool="clover" type="button">
+          <span class="tool-key">1</span>
+          <span class="tool-name">Clover</span>
+          <span class="tool-meta">$5 · Fixes N₂</span>
+        </button>
+        <button class="tool-btn" data-tool="wheat" type="button">
+          <span class="tool-key">2</span>
+          <span class="tool-name">Wheat</span>
+          <span class="tool-meta">$10 · Cash Crop</span>
+        </button>
+        <button class="tool-btn" data-tool="marigold" type="button">
+          <span class="tool-key">3</span>
+          <span class="tool-name">Marigold</span>
+          <span class="tool-meta">$10 · Anti-Pest</span>
+        </button>
+        <button class="tool-btn caution" data-tool="fertilizer" type="button">
+          <span class="tool-key">4</span>
+          <span class="tool-name">Fertilizer</span>
+          <span class="tool-meta">$15 · Runoff!</span>
+        </button>
+        <button class="tool-btn" data-tool="irrigate" type="button">
+          <span class="tool-key">5</span>
+          <span class="tool-name">Irrigate</span>
+          <span class="tool-meta">$2 · +Water</span>
+        </button>
+        <button class="tool-btn" data-tool="harvest" type="button">
+          <span class="tool-key">6</span>
+          <span class="tool-name">Harvest</span>
+          <span class="tool-meta">Tap Ripe Crop</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Modal -->
+  <div id="modal-title" class="modal-backdrop title-mode">
+    <div class="plate modal-card">
+      <h1 class="modal-title">Nitrogen Cycle Farm Steward</h1>
+      <p class="modal-subtitle">
+        Grow bumper harvests while keeping the neighboring pond crystal clear.
+        Rotate nitrogen-fixing legumes instead of over-dumping synthetic fertilizer!
+      </p>
+      <div class="cycle-pills">
+        <span class="cycle-pill"><strong>Clover Roots:</strong> Fix N₂ → Nitrates</span>
+        <span class="cycle-pill"><strong>Wheat:</strong> High Harvest Yield</span>
+        <span class="cycle-pill"><strong>Excess Fertilizer:</strong> Runoff → Algae → Low O₂</span>
+      </div>
+      <div id="title-best" class="modal-subtitle" style="margin-bottom:12px; font-weight:700; display:none;"></div>
+      <button id="btn-start" class="primary-btn" type="button">Start Stewardship</button>
+    </div>
+  </div>
+
+  <!-- Between-Season Summary & Upgrades Modal -->
+  <div id="modal-upgrades" class="modal-backdrop hidden">
+    <div class="plate modal-card wide">
+      <h2 id="up-title" class="modal-title" style="font-size:clamp(22px,3vw,30px);">Season Complete!</h2>
+      <div class="stats-row">
+        <span class="stat-chip">Coins: <strong id="up-coins">$0</strong></span>
+        <span class="stat-chip">Pond O₂: <strong id="up-do">90%</strong></span>
+        <span class="stat-chip">Pond Bonus: <strong id="up-bonus">+$15</strong></span>
+      </div>
+      <div id="up-edu" class="edu-callout"></div>
+      <div id="upgrade-grid" class="upgrade-grid"></div>
+      <button id="btn-next-season" class="primary-btn" type="button">Begin Next Season</button>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Modal -->
+  <div id="modal-end" class="modal-backdrop hidden">
+    <div class="plate modal-card">
+      <h2 id="end-title" class="modal-title">Pond Eutrophication!</h2>
+      <div class="stats-row">
+        <span class="stat-chip">Seasons: <strong id="end-seasons">1</strong></span>
+        <span class="stat-chip">Total Yield: <strong id="end-score">0</strong></span>
+        <span class="stat-chip">Best Yield: <strong id="end-best">0</strong></span>
+      </div>
+      <div id="end-edu" class="edu-callout danger"></div>
+      <button id="btn-restart" class="primary-btn" type="button">Farm Again</button>
+    </div>
+  </div>
+
+  <!-- Quick Field Guide Modal -->
+  <div id="modal-guide" class="modal-backdrop hidden">
+    <div class="plate modal-card">
+      <h2 class="modal-title" style="font-size:26px;">Steward's Nitrogen Guide</h2>
+      <div class="edu-callout">
+        <strong>1. Nitrogen Fixation:</strong> Plants cannot absorb atmospheric N₂ directly.
+        Plant <strong>Clover</strong> so root-nodule bacteria fix N₂ into ammonia &amp; nitrates naturally.<br><br>
+        <strong>2. Crop Rotation:</strong> Harvest mature Clover to enrich the soil, then plant <strong>Wheat</strong>
+        for high-value harvests.<br><br>
+        <strong>3. Eutrophication Risk:</strong> <strong>Synthetic Fertilizer</strong> boosts nitrogen fast,
+        but rain washes excess nitrates into the pond—fueling algae blooms whose decay strips dissolved oxygen (O₂) and kills fish.<br><br>
+        <strong>4. Weather &amp; Companions:</strong> <strong>Marigolds</strong> deter pests on their plot and neighbors.
+        <strong>Irrigate</strong> during Heatwaves!
+      </div>
+      <button id="btn-close-guide" class="primary-btn" type="button">Back to Farm</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Symbiosis Reef Matchmaker</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --wood-dark: rgba(24, 38, 34, 0.88);
+      --wood-mid: rgba(34, 56, 48, 0.92);
+      --wood-border: rgba(164, 224, 196, 0.42);
+      --sand-cream: #fff7e6;
+      --gold-warm: #ffd166;
+      --teal-glow: #38e4c8;
+      --mutual-green: #4ade80;
+      --commensal-blue: #60a5fa;
+      --parasite-red: #fb7185;
+      --cleaner-mint: #2dd4bf;
+      --apex-gold: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0d3b46;
+      font-family: 'VarelaRound', sans-serif;
+      color: var(--sand-cream);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport non-blocking UI overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* TOP HUD BAR */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      flex-wrap: nowrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: var(--wood-dark);
+      border: 2px solid var(--wood-border);
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(4px);
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #a7e8d8;
+    }
+
+    .stat-value {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      color: var(--sand-cream);
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+    }
+
+    .stat-value.health {
+      color: #7ef2a9;
+    }
+
+    /* EVENT BANNER */
+    #event-banner {
+      background: linear-gradient(135deg, rgba(22, 54, 62, 0.92), rgba(20, 44, 38, 0.92));
+      border: 2px solid rgba(255, 209, 102, 0.65);
+      border-radius: 14px;
+      padding: 6px 14px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 440px;
+      pointer-events: auto;
+      transition: border-color 0.25s ease, transform 0.2s ease;
+    }
+
+    #event-banner.event-bloom {
+      border-color: #4ade80;
+      background: linear-gradient(135deg, rgba(16, 68, 46, 0.95), rgba(28, 78, 40, 0.95));
+    }
+
+    #event-banner.event-bleaching {
+      border-color: #fb923c;
+      background: linear-gradient(135deg, rgba(92, 34, 24, 0.95), rgba(68, 28, 28, 0.95));
+    }
+
+    #event-banner.event-monsoon {
+      border-color: #38bdf8;
+      background: linear-gradient(135deg, rgba(16, 48, 76, 0.95), rgba(22, 38, 66, 0.95));
+    }
+
+    .event-badge {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(255, 209, 102, 0.22);
+      color: var(--gold-warm);
+      white-space: nowrap;
+    }
+
+    .event-text {
+      font-size: 13px;
+      line-height: 1.25;
+      color: var(--sand-cream);
+    }
+
+    .event-text strong {
+      color: var(--gold-warm);
+    }
+
+    /* ICON BUTTONS */
+    .icon-btn {
+      min-width: 40px;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 2px solid var(--wood-border);
+      background: var(--wood-dark);
+      color: var(--sand-cream);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      background: rgba(44, 78, 66, 0.96);
+      border-color: var(--gold-warm);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* BOTTOM DOCK */
+    #hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    /* LEGEND STRIP */
+    #legend-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(18, 32, 28, 0.84);
+      border: 1.5px solid rgba(164, 224, 196, 0.32);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      pointer-events: auto;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .sym-tag {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      color: #0f1f1c;
+    }
+
+    .sym-mut { background: var(--mutual-green); }
+    .sym-com { background: var(--commensal-blue); }
+    .sym-par { background: var(--parasite-red); color: #fff; }
+    .sym-cln { background: var(--cleaner-mint); }
+
+    /* DRAFT DOCK */
+    #draft-dock {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      background: var(--wood-dark);
+      border: 2px solid var(--wood-border);
+      border-radius: 18px;
+      padding: 8px 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+      pointer-events: auto;
+      max-width: 100%;
+    }
+
+    #draft-cards {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .draft-card {
+      position: relative;
+      width: 126px;
+      background: linear-gradient(180deg, rgba(44, 72, 62, 0.95), rgba(24, 44, 38, 0.98));
+      border: 2px solid rgba(176, 232, 206, 0.35);
+      border-radius: 13px;
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      color: var(--sand-cream);
+      text-align: center;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .draft-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--gold-warm);
+    }
+
+    .draft-card.selected {
+      transform: translateY(-5px);
+      border-color: var(--gold-warm);
+      box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.55), 0 8px 18px rgba(0, 0, 0, 0.45);
+      background: linear-gradient(180deg, rgba(58, 96, 78, 0.98), rgba(28, 56, 46, 0.98));
+    }
+
+    .draft-card.apex-card {
+      border-color: rgba(245, 158, 11, 0.85);
+      background: linear-gradient(180deg, rgba(96, 62, 22, 0.96), rgba(52, 34, 14, 0.98));
+    }
+
+    .draft-card.parasite-card {
+      border-color: rgba(251, 113, 133, 0.65);
+    }
+
+    .card-top-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      gap: 4px;
+    }
+
+    .card-biome-pill {
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 9.5px;
+      letter-spacing: 0.03em;
+    }
+
+    .biome-reef { background: rgba(56, 228, 200, 0.25); color: #8af5e4; }
+    .biome-land { background: rgba(134, 239, 172, 0.25); color: #b9fbc0; }
+
+    .card-role-pill {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .role-mutual { background: rgba(74, 222, 128, 0.28); color: #86efac; }
+    .role-commensal { background: rgba(96, 165, 250, 0.28); color: #93c5fd; }
+    .role-parasite { background: rgba(251, 113, 133, 0.32); color: #fda4af; }
+    .role-cleaner { background: rgba(45, 212, 191, 0.32); color: #5eead4; }
+    .role-apex { background: rgba(245, 158, 11, 0.35); color: #fde68a; }
+
+    .card-thumb {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+    }
+
+    .card-name {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13.5px;
+      line-height: 1.1;
+      color: var(--sand-cream);
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    .card-hint {
+      font-size: 10.5px;
+      line-height: 1.18;
+      color: #cbece0;
+      white-space: normal;
+    }
+
+    /* SIDE CONTROLS IN DOCK (DECK & APEX) */
+    .dock-controls {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 122px;
+    }
+
+    .deck-btn {
+      flex: 1;
+      border-radius: 12px;
+      border: 2px solid rgba(56, 228, 200, 0.55);
+      background: linear-gradient(180deg, rgba(26, 86, 94, 0.95), rgba(16, 56, 64, 0.98));
+      color: var(--sand-cream);
+      padding: 6px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .deck-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold-warm);
+    }
+
+    .deck-btn:active {
+      transform: scale(0.97);
+    }
+
+    .deck-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13.5px;
+      color: #9bf6ff;
+    }
+
+    .deck-sub {
+      font-size: 10.5px;
+      color: #d6f5f0;
+    }
+
+    .apex-box {
+      border-radius: 12px;
+      border: 2px solid rgba(245, 158, 11, 0.5);
+      background: rgba(46, 32, 16, 0.92);
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .apex-box.ready {
+      border-color: #fbbf24;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
+      cursor: pointer;
+    }
+
+    .apex-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      color: #fde68a;
+    }
+
+    .apex-bar-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .apex-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    /* TITLE & SUMMARY OVERLAYS */
+    .full-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(10, 34, 38, 0.42), rgba(8, 22, 26, 0.78));
+      z-index: 30;
+      pointer-events: auto;
+    }
+
+    .diorama-panel {
+      width: min(560px, 94vw);
+      background: linear-gradient(180deg, rgba(24, 52, 46, 0.95), rgba(16, 36, 34, 0.97));
+      border: 3px solid rgba(255, 209, 102, 0.72);
+      border-radius: 24px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-badge {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #0e2a26;
+      background: linear-gradient(90deg, #38e4c8, #ffd166);
+      padding: 4px 14px;
+      border-radius: 999px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(32px, 5vw, 46px);
+      line-height: 1.05;
+      color: #fff8e7;
+      text-shadow: 0 4px 0 #10322c, 0 8px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .title-subtitle {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #d6f3e8;
+      max-width: 460px;
+    }
+
+    .title-preview-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 2px 0;
+    }
+
+    .preview-pair {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(12, 28, 26, 0.65);
+      border: 1.5px solid rgba(164, 224, 196, 0.3);
+      border-radius: 14px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .preview-pair img {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+    }
+
+    .primary-cta {
+      min-width: 200px;
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 16px;
+      border: 2.5px solid #fff3c4;
+      background: linear-gradient(180deg, #ffca3a, #f59e0b);
+      color: #1c2b22;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #9a5b08, 0 10px 22px rgba(0, 0, 0, 0.42);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+    }
+
+    .primary-cta:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #9a5b08;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .summary-stat {
+      background: rgba(12, 28, 26, 0.68);
+      border: 1.5px solid rgba(164, 224, 196, 0.3);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .summary-stat .val {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 24px;
+      color: var(--gold-warm);
+    }
+
+    .summary-stat .lbl {
+      font-size: 12px;
+      color: #bce8da;
+    }
+
+    /* COMPACT / MOBILE RESPONSIVE REFINEMENTS */
+    @media (max-width: 900px) {
+      .draft-card {
+        width: 104px;
+        padding: 5px;
+      }
+      .card-thumb {
+        width: 38px;
+        height: 38px;
+      }
+      .card-name {
+        font-size: 12px;
+      }
+      .card-hint {
+        font-size: 9.5px;
+      }
+      .dock-controls {
+        min-width: 104px;
+      }
+      #event-banner {
+        max-width: 300px;
+        padding: 5px 10px;
+      }
+      .event-text {
+        font-size: 11.5px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      /* Landscape phone 844x390 */
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .hud-pill {
+        padding: 4px 10px;
+      }
+      .stat-value {
+        font-size: 16px;
+      }
+      .stat-label {
+        font-size: 9.5px;
+      }
+      #legend-strip {
+        display: none;
+      }
+      #draft-dock {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .draft-card {
+        width: 98px;
+        padding: 4px 5px;
+        gap: 2px;
+      }
+      .card-thumb {
+        width: 30px;
+        height: 30px;
+      }
+      .card-hint {
+        display: none;
+      }
+      .icon-btn {
+        height: 36px;
+        min-width: 36px;
+        font-size: 12px;
+      }
+      .diorama-panel {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .title-preview-row {
+        display: none;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- TOP HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <div class="stat-block">
+            <span class="stat-label">Eco Health</span>
+            <span id="hud-score" class="stat-value health">0</span>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div class="stat-block">
+            <span class="stat-label">Turn</span>
+            <span id="hud-turn" class="stat-value">1 / 20</span>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div class="stat-block">
+            <span class="stat-label">Best</span>
+            <span id="hud-best" class="stat-value">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="event-banner">
+        <span id="event-badge" class="event-badge">IN 4 TURNS</span>
+        <span id="event-text" class="event-text"><strong>Nutrient Bloom</strong>: 2× Mutualism bonus!</span>
+      </div>
+
+      <div class="hud-group">
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">🔊</button>
+        <button id="btn-restart" class="icon-btn" type="button" aria-label="Restart Expedition">↻</button>
+      </div>
+    </div>
+
+    <!-- BOTTOM DOCK -->
+    <div id="hud-bottom" class="hidden">
+      <div id="legend-strip">
+        <span class="legend-item"><span class="sym-tag sym-mut">+/+</span> Mutualism</span>
+        <span class="legend-item"><span class="sym-tag sym-com">+/0</span> Commensalism</span>
+        <span class="legend-item"><span class="sym-tag sym-par">+/-</span> Parasitism</span>
+        <span class="legend-item"><span class="sym-tag sym-cln">CLEAN</span> Neutralizes Parasites</span>
+      </div>
+
+      <div id="draft-dock">
+        <div id="draft-cards"></div>
+        <div class="dock-controls">
+          <button id="btn-deck" class="deck-btn" type="button">
+            <span class="deck-title">Discovery Deck</span>
+            <span id="deck-sub" class="deck-sub">Free Refresh (18)</span>
+          </button>
+          <div id="apex-box" class="apex-box" role="button" tabindex="0" aria-label="Apex Unlock Meter">
+            <div class="apex-header">
+              <span>Apex Meter</span>
+              <span id="apex-pct">0%</span>
+            </div>
+            <div class="apex-bar-track">
+              <div id="apex-bar-fill" class="apex-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="full-overlay">
+    <div class="diorama-panel">
+      <span class="title-badge">Ecological Strategy Diorama</span>
+      <h1 class="game-title">Symbiosis Reef Matchmaker</h1>
+      <p class="title-subtitle">
+        Populate the tropical coral reef and rainforest canopy! Pair interacting species to trigger Mutualism (+/+), Commensalism (+/0), and Cleaner Biocontrol while protecting hosts from Parasites (+/-) and Invasive Collapse.
+      </p>
+      <div class="title-preview-row">
+        <div class="preview-pair">
+          <img src="assets/sprites/clownfish.png" alt="Clownfish">
+          <span class="sym-tag sym-mut">+/+</span>
+          <img src="assets/sprites/anemone.png" alt="Anemone">
+        </div>
+        <div class="preview-pair">
+          <img src="assets/sprites/remora.png" alt="Remora">
+          <span class="sym-tag sym-com">+/0</span>
+          <img src="assets/sprites/reef_shark.png" alt="Reef Shark">
+        </div>
+        <div class="preview-pair">
+          <img src="assets/sprites/oxpecker.png" alt="Oxpecker">
+          <span class="sym-tag sym-cln">CLEAN</span>
+          <img src="assets/sprites/buffalo.png" alt="Buffalo">
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button">Start Expedition</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER / SUMMARY OVERLAY -->
+  <div id="gameover-overlay" class="full-overlay hidden">
+    <div class="diorama-panel">
+      <span id="summary-badge" class="title-badge">Expedition Complete</span>
+      <h2 id="summary-title" class="game-title">Thriving Reef &amp; Canopy!</h2>
+      <p id="summary-desc" class="title-subtitle"></p>
+      <div class="summary-grid">
+        <div class="summary-stat">
+          <span id="sum-score" class="val">0</span>
+          <span class="lbl">Net Ecosystem Health</span>
+        </div>
+        <div class="summary-stat">
+          <span id="sum-best" class="val">0</span>
+          <span class="lbl">Personal Best</span>
+        </div>
+        <div class="summary-stat">
+          <span id="sum-mutual" class="val">0</span>
+          <span class="lbl">Mutualism Pairs (+/+)</span>
+        </div>
+        <div class="summary-stat">
+          <span id="sum-cleaned" class="val">0</span>
+          <span class="lbl">Parasites Neutralized</span>
+        </div>
+      </div>
+      <button id="btn-play-again" class="primary-cta" type="button">New Expedition</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

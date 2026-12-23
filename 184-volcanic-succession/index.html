@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Volcanic Island Succession</title>
+  <style>
+    @font-face {
+      font-family: 'SpectralBold';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(24, 30, 34, 0.88);
+      --bg-parchment: rgba(247, 241, 227, 0.96);
+      --border-gold: rgba(212, 178, 106, 0.62);
+      --border-ink: rgba(45, 58, 52, 0.55);
+      --text-light: #f6f2e8;
+      --text-muted: #c9d2c7;
+      --text-ink: #1e2824;
+      --accent-moss: #6db86a;
+      --accent-gold: #e6b84c;
+      --accent-amber: #e28443;
+      --accent-sky: #65b5d6;
+      --accent-danger: #e45d4f;
+      --shadow-soft: 0 6px 20px rgba(10, 16, 20, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1a2832;
+      font-family: 'VarelaRound', sans-serif;
+      color: var(--text-light);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay shell */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+    }
+
+    /* Title / Scenario Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 35%, rgba(16, 28, 34, 0.36), rgba(14, 20, 24, 0.72));
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .title-card {
+      width: min(760px, 95vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(170deg, rgba(25, 33, 36, 0.94), rgba(18, 25, 27, 0.96));
+      border: 2px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 22px 26px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+
+    .title-eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+      margin-bottom: 4px;
+    }
+
+    .title-heading {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: clamp(28px, 4.4vw, 44px);
+      line-height: 1.08;
+      margin: 0 0 8px;
+      color: #fdf8ec;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .title-subtitle {
+      font-size: clamp(13px, 1.6vw, 15px);
+      line-height: 1.45;
+      color: var(--text-muted);
+      max-width: 600px;
+      margin: 0 auto 18px;
+    }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .scenario-btn {
+      appearance: none;
+      background: rgba(38, 49, 52, 0.85);
+      border: 2px solid rgba(212, 178, 106, 0.35);
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: var(--text-light);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      font-family: inherit;
+    }
+
+    .scenario-btn:hover,
+    .scenario-btn:focus-visible,
+    .scenario-btn.selected {
+      transform: translateY(-2px);
+      border-color: var(--accent-gold);
+      background: rgba(48, 64, 62, 0.94);
+      outline: none;
+    }
+
+    .scenario-tag {
+      display: inline-block;
+      align-self: flex-start;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .scenario-tag.primary {
+      background: rgba(109, 184, 106, 0.22);
+      color: #a9e6a4;
+      border: 1px solid rgba(109, 184, 106, 0.5);
+    }
+
+    .scenario-tag.secondary {
+      background: rgba(226, 132, 67, 0.22);
+      color: #f6b888;
+      border: 1px solid rgba(226, 132, 67, 0.5);
+    }
+
+    .scenario-title {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: clamp(17px, 2.2vw, 21px);
+      color: #fffaf0;
+      margin: 0;
+    }
+
+    .scenario-desc {
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .scenario-meta {
+      font-size: 12px;
+      color: var(--accent-gold);
+      margin-top: 2px;
+    }
+
+    .title-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      appearance: none;
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 19px;
+      letter-spacing: 0.03em;
+      padding: 12px 30px;
+      min-height: 46px;
+      border-radius: 10px;
+      border: 2px solid #f2d58b;
+      background: linear-gradient(180deg, #5d9e57, #3e753b);
+      color: #fffdf6;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover,
+    .btn-primary:focus-visible {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+      outline: none;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    #hud-top.hidden,
+    #hud-bottom.hidden {
+      display: none;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-plate {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 12px;
+      padding: 7px 12px;
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 72px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 17px;
+      line-height: 1.1;
+      color: #fffaf0;
+      white-space: nowrap;
+    }
+
+    .stat-bar {
+      width: 78px;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .stat-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    .fill-soil { background: linear-gradient(90deg, #b68a52, #6db86a); }
+    .fill-canopy { background: linear-gradient(90deg, #79c16c, #e6b84c); }
+
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(109, 184, 106, 0.18);
+      border: 1px solid rgba(109, 184, 106, 0.5);
+      font-size: 12px;
+      color: #d6f5d2;
+      white-space: nowrap;
+    }
+
+    .stage-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-moss);
+    }
+
+    /* Speed & Scenario controls */
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .hud-btn {
+      appearance: none;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      color: var(--text-light);
+      background: rgba(42, 52, 56, 0.88);
+      border: 1px solid rgba(212, 178, 106, 0.42);
+      border-radius: 8px;
+      padding: 6px 10px;
+      min-height: 36px;
+      min-width: 36px;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .hud-btn:hover,
+    .hud-btn:focus-visible {
+      background: rgba(62, 78, 78, 0.96);
+      border-color: var(--accent-gold);
+      outline: none;
+    }
+
+    .hud-btn.active {
+      background: #4e8d49;
+      border-color: #f2d58b;
+      color: #fffef8;
+      font-weight: 700;
+    }
+
+    /* Event Banner */
+    #event-banner {
+      align-self: center;
+      margin-top: 6px;
+      background: rgba(24, 30, 34, 0.9);
+      border: 1.5px solid var(--accent-gold);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 13px;
+      color: #fff7e2;
+      box-shadow: var(--shadow-soft);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: min(560px, 90vw);
+      text-align: center;
+    }
+
+    #event-banner.visible {
+      display: inline-flex;
+    }
+
+    #event-banner.danger {
+      border-color: var(--accent-danger);
+      color: #ffe2dc;
+    }
+
+    #event-banner.weather {
+      border-color: var(--accent-sky);
+      color: #dff4ff;
+    }
+
+    /* Bottom Species Dock + Tooltip */
+    #hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    #species-tooltip {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 6px 14px;
+      font-size: 13px;
+      color: #f4efe2;
+      max-width: min(680px, 94vw);
+      text-align: center;
+      box-shadow: var(--shadow-soft);
+      pointer-events: none;
+    }
+
+    #species-tooltip .req-ok { color: #9be897; }
+    #species-tooltip .req-warn { color: #f6b274; }
+
+    .species-dock {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 14px;
+      box-shadow: var(--shadow-soft);
+      pointer-events: auto;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .species-btn {
+      appearance: none;
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      min-height: 46px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(212, 178, 106, 0.35);
+      background: rgba(38, 48, 52, 0.88);
+      color: var(--text-light);
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+      flex-shrink: 0;
+    }
+
+    .species-btn:hover,
+    .species-btn:focus-visible {
+      border-color: var(--accent-gold);
+      background: rgba(52, 66, 68, 0.94);
+      outline: none;
+    }
+
+    .species-btn.selected {
+      border-color: #f5d887;
+      background: rgba(68, 104, 62, 0.92);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .species-btn.locked {
+      opacity: 0.62;
+      border-style: dashed;
+    }
+
+    .species-icon {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .species-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .species-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fffaf0;
+      white-space: nowrap;
+    }
+
+    .species-req {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* End-of-Century Summary Modal */
+    #summary-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(12, 18, 22, 0.68);
+      pointer-events: auto;
+    }
+
+    #summary-overlay.visible {
+      display: flex;
+    }
+
+    .summary-card {
+      width: min(580px, 94vw);
+      background: linear-gradient(170deg, rgba(25, 34, 36, 0.96), rgba(18, 25, 28, 0.98));
+      border: 2px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 22px 26px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.58);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .summary-stat-box {
+      background: rgba(42, 54, 56, 0.78);
+      border: 1px solid rgba(212, 178, 106, 0.35);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .summary-stat-num {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 24px;
+      color: var(--accent-gold);
+    }
+
+    .summary-stat-lbl {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .summary-note {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #e4eadf;
+      margin-bottom: 18px;
+    }
+
+    /* Compact Phone Landscape Adjustments (844x390 and narrow viewports) */
+    @media (max-width: 900px), (max-height: 500px) {
+      #ui-root {
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(10px, env(safe-area-inset-right))
+          max(8px, env(safe-area-inset-bottom))
+          max(10px, env(safe-area-inset-left));
+      }
+
+      /* Keep top-left clear of host Play button on phones */
+      #hud-top {
+        padding-left: 44px;
+      }
+
+      .hud-plate {
+        padding: 5px 9px;
+      }
+
+      .hud-stats {
+        gap: 9px;
+      }
+
+      .stat-item {
+        min-width: 56px;
+      }
+
+      .stat-value {
+        font-size: 14px;
+      }
+
+      .stat-bar {
+        width: 56px;
+      }
+
+      .hud-btn {
+        min-height: 36px;
+        min-width: 36px;
+        padding: 5px 8px;
+        font-size: 12px;
+      }
+
+      #species-tooltip {
+        font-size: 12px;
+        padding: 4px 10px;
+      }
+
+      .species-btn {
+        padding: 5px 8px;
+        min-height: 44px;
+        gap: 6px;
+      }
+
+      .species-icon {
+        width: 26px;
+        height: 26px;
+      }
+
+      .species-name {
+        font-size: 12px;
+      }
+
+      .species-req {
+        font-size: 10px;
+      }
+
+      .title-card {
+        padding: 12px 16px;
+        max-height: 96dvh;
+      }
+
+      .title-eyebrow {
+        font-size: 10px;
+        margin-bottom: 2px;
+      }
+
+      .title-heading {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+
+      .title-subtitle {
+        font-size: 12px;
+        line-height: 1.3;
+        margin-bottom: 10px;
+      }
+
+      .scenario-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .scenario-btn {
+        padding: 9px 11px;
+        gap: 4px;
+      }
+
+      .scenario-title {
+        font-size: 15px;
+      }
+
+      .scenario-desc {
+        font-size: 11px;
+        line-height: 1.3;
+      }
+
+      .scenario-meta {
+        font-size: 10px;
+      }
+
+      .btn-primary {
+        font-size: 16px;
+        padding: 8px 24px;
+        min-height: 44px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .scenario-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-cluster">
+        <div class="hud-plate hud-stats">
+          <div class="stat-item">
+            <span class="stat-label">Year</span>
+            <span class="stat-value" id="hud-year">0 / 150</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Soil Depth</span>
+            <span class="stat-value" id="hud-soil">0%</span>
+            <div class="stat-bar"><div class="stat-bar-fill fill-soil" id="bar-soil"></div></div>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Canopy</span>
+            <span class="stat-value" id="hud-canopy">0%</span>
+            <div class="stat-bar"><div class="stat-bar-fill fill-canopy" id="bar-canopy"></div></div>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Biodiversity</span>
+            <span class="stat-value" id="hud-bio">0%</span>
+          </div>
+          <div class="stage-pill" id="hud-stage">
+            <span class="stage-dot" id="hud-stage-dot"></span>
+            <span id="hud-stage-text">Bare Basalt</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster">
+        <div class="hud-plate speed-group" role="group" aria-label="Simulation speed">
+          <button class="hud-btn" data-speed="0" title="Pause">II</button>
+          <button class="hud-btn active" data-speed="1" title="1x Speed">1x</button>
+          <button class="hud-btn" data-speed="2" title="2x Speed">2x</button>
+          <button class="hud-btn" data-speed="5" title="5x Speed">5x</button>
+          <button class="hud-btn" data-speed="10" title="10x Speed">10x</button>
+        </div>
+        <div class="hud-plate speed-group">
+          <button class="hud-btn" id="btn-scenario-switch" title="Switch Scenario">Scenarios</button>
+          <button class="hud-btn" id="btn-mute" title="Toggle Audio">Sound On</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamic Event Notification Banner -->
+    <div id="event-banner" aria-live="polite">
+      <span id="event-banner-text"></span>
+    </div>
+
+    <!-- Bottom Species Dispersal Dock -->
+    <div id="hud-bottom" class="hidden">
+      <div id="species-tooltip">Click or drag across the island to disperse spores and seeds.</div>
+      <div class="species-dock" id="species-dock" role="toolbar" aria-label="Species dispersal tools">
+        <button class="species-btn selected" data-species="lichen">
+          <img class="species-icon" src="assets/sprites/lichen_moss.png" alt="Lichen and Moss">
+          <div class="species-info">
+            <span class="species-name">Lichens &amp; Moss</span>
+            <span class="species-req">Soil 0%+ • Weathers Rock</span>
+          </div>
+        </button>
+        <button class="species-btn" data-species="grass">
+          <img class="species-icon" src="assets/sprites/meadow_grass.png" alt="Meadow Grass">
+          <div class="species-info">
+            <span class="species-name">Meadow Grass</span>
+            <span class="species-req">Soil 12%+ • Full Sun</span>
+          </div>
+        </button>
+        <button class="species-btn" data-species="shrub">
+          <img class="species-icon" src="assets/sprites/hardy_shrub.png" alt="Hardy Shrub">
+          <div class="species-info">
+            <span class="species-name">Hardy Shrubs</span>
+            <span class="species-req">Soil 28%+ • Stabilizes</span>
+          </div>
+        </button>
+        <button class="species-btn" data-species="pine">
+          <img class="species-icon" src="assets/sprites/pioneer_pine.png" alt="Pioneer Pine">
+          <div class="species-info">
+            <span class="species-name">Pioneer Pines</span>
+            <span class="species-req">Soil 45%+ • Fast Growth</span>
+          </div>
+        </button>
+        <button class="species-btn" data-species="oak">
+          <img class="species-icon" src="assets/sprites/climax_oak.png" alt="Climax Oak">
+          <div class="species-info">
+            <span class="species-name">Climax Oaks</span>
+            <span class="species-req">Soil 65%+ • Shade Tolerant</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title & Scenario Selector Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">150-Year Ecological Time-Lapse Builder</div>
+      <h1 class="title-heading">Volcanic Island Succession</h1>
+      <p class="title-subtitle">
+        Guide pioneer spores and windblown seeds as a forest-ecology chronicler. Weather bare lava rock into fertile soil, endure ash falls, beetle swarms, and lightning fires, and restore a thriving climax woodland.
+      </p>
+
+      <div class="scenario-grid">
+        <button class="scenario-btn selected" id="card-primary" data-scenario="primary">
+          <span class="scenario-tag primary">Primary Succession</span>
+          <h2 class="scenario-title">Bare Volcanic Basalt</h2>
+          <p class="scenario-desc">
+            Freshly cooled black lava rock with 0% soil. Lichens and mosses must weather the basalt before grasses, shrubs, pines, and oaks can take root.
+          </p>
+          <span class="scenario-meta">Start: 0% Soil • Standard Weathering Pace</span>
+        </button>
+
+        <button class="scenario-btn" id="card-secondary" data-scenario="secondary">
+          <span class="scenario-tag secondary">Secondary Succession</span>
+          <h2 class="scenario-title">Burned Pine Forest</h2>
+          <p class="scenario-desc">
+            Charred pine snags stand over intact, ash-enriched soil. With nutrients and soil microbes already present, woodland recovery rebounds ~5x faster.
+          </p>
+          <span class="scenario-meta">Start: 42% Ash-Rich Soil • ~5x Faster Rebound</span>
+        </button>
+      </div>
+
+      <div class="title-actions">
+        <button class="btn-primary" id="btn-start">Begin Chronicle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End of 150 Years Summary Modal -->
+  <div id="summary-overlay">
+    <div class="summary-card">
+      <div class="title-eyebrow" id="summary-eyebrow">Year 150 Chronicle Complete</div>
+      <h2 class="title-heading" id="summary-title">Climax Woodland Achieved</h2>
+      <div class="summary-stats">
+        <div class="summary-stat-box">
+          <div class="summary-stat-num" id="sum-soil">0%</div>
+          <div class="summary-stat-lbl">Soil Depth</div>
+        </div>
+        <div class="summary-stat-box">
+          <div class="summary-stat-num" id="sum-canopy">0%</div>
+          <div class="summary-stat-lbl">Canopy Cover</div>
+        </div>
+        <div class="summary-stat-box">
+          <div class="summary-stat-num" id="sum-bio">0%</div>
+          <div class="summary-stat-lbl">Biodiversity</div>
+        </div>
+      </div>
+      <p class="summary-note" id="summary-note"></p>
+      <div class="title-actions">
+        <button class="btn-primary" id="btn-replay">Try Other Scenario</button>
+        <button class="hud-btn" id="btn-continue" style="min-height:46px;padding:0 18px;font-size:15px;">Keep Observing</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
