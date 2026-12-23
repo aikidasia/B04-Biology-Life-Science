@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Cell City Command</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #031d26;
+      font-family: 'VarelaRound', sans-serif;
+      color: #e8fcff;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Bio-Glass UI Overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bio-pill {
+      background: linear-gradient(180deg, rgba(6, 42, 54, 0.88), rgba(4, 27, 37, 0.92));
+      border: 1.5px solid rgba(72, 232, 240, 0.45);
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(160, 252, 255, 0.22);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(6px);
+    }
+
+    .bio-pill.atp-pill {
+      border-color: rgba(255, 206, 74, 0.72);
+    }
+
+    .bio-pill.health-pill {
+      border-color: rgba(114, 242, 146, 0.58);
+      min-width: 165px;
+    }
+
+    .bio-pill.quota-pill {
+      border-color: rgba(255, 166, 66, 0.7);
+    }
+
+    .stat-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-atp { background: #ffd24c; box-shadow: 0 0 10px #ffbe26; }
+    .dot-glu { background: #ff9c42; box-shadow: 0 0 8px #ff8524; }
+    .dot-o2  { background: #5be8ff; box-shadow: 0 0 8px #30d5ff; }
+    .dot-ves { background: #ffb84d; box-shadow: 0 0 8px #ff9124; }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8be6ef;
+    }
+
+    .stat-val {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+    }
+
+    .atp-pill .stat-val { color: #ffe072; }
+
+    .bar-wrap {
+      width: 96px;
+      height: 10px;
+      background: rgba(0, 12, 18, 0.72);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(130, 235, 245, 0.25);
+      margin-top: 3px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.16s ease, background 0.25s ease;
+      background: linear-gradient(90deg, #3be898, #8eff6a);
+    }
+
+    .bar-fill.warn {
+      background: linear-gradient(90deg, #ff9933, #ffd042);
+    }
+
+    .bar-fill.crit {
+      background: linear-gradient(90deg, #ff3d68, #ff6b4a);
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      color: #e8fcff;
+      background: linear-gradient(180deg, rgba(10, 62, 78, 0.92), rgba(5, 36, 48, 0.95));
+      border: 1.5px solid rgba(86, 236, 246, 0.55);
+      border-radius: 12px;
+      padding: 8px 13px;
+      min-height: 44px;
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .hud-btn:hover, .hud-btn:focus-visible {
+      border-color: #7df9ff;
+      background: linear-gradient(180deg, rgba(16, 86, 108, 0.96), rgba(8, 50, 66, 0.96));
+      outline: none;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Alert Banner (anchored cleanly under top HUD, never blocks center cell) */
+    #alert-banner {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translate(-50%, -6px);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.05em;
+      background: rgba(160, 26, 58, 0.92);
+      border: 1.5px solid #ff7d9b;
+      color: #fff3f6;
+      box-shadow: 0 4px 18px rgba(255, 50, 90, 0.45);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 25;
+    }
+
+    #alert-banner.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #alert-banner.info {
+      background: rgba(10, 74, 92, 0.92);
+      border-color: #5eeeff;
+      box-shadow: 0 4px 18px rgba(45, 225, 245, 0.32);
+    }
+
+    /* Bottom Action Bar */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    #tip-strip {
+      background: rgba(4, 28, 38, 0.84);
+      border: 1px solid rgba(82, 224, 238, 0.35);
+      border-radius: 12px;
+      padding: 7px 13px;
+      font-size: 13px;
+      color: #b7f4fa;
+      max-width: 520px;
+      line-height: 1.3;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+    }
+
+    #glycogen-btn {
+      pointer-events: auto;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      color: #fff9e0;
+      background: linear-gradient(180deg, rgba(196, 118, 18, 0.94), rgba(132, 68, 12, 0.96));
+      border: 2px solid #ffd55e;
+      border-radius: 14px;
+      padding: 10px 16px;
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 18px rgba(255, 186, 48, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    #glycogen-btn:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+
+    #glycogen-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    #glycogen-btn:disabled {
+      cursor: default;
+      opacity: 0.65;
+      border-color: rgba(255, 213, 94, 0.4);
+      background: rgba(48, 42, 28, 0.85);
+      box-shadow: none;
+    }
+
+    /* Fullscreen Modal Overlays (Title, Upgrades, Legend, Game Over) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 45%, rgba(4, 34, 46, 0.48), rgba(2, 16, 24, 0.78));
+      pointer-events: auto;
+    }
+
+    .overlay-screen.hidden {
+      display: none !important;
+    }
+
+    .bio-panel {
+      width: min(680px, 100%);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(7, 46, 60, 0.94), rgba(4, 24, 34, 0.96));
+      border: 2px solid rgba(92, 242, 250, 0.58);
+      border-radius: 22px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(180, 255, 255, 0.25);
+      text-align: center;
+    }
+
+    .bio-panel.wide {
+      width: min(860px, 100%);
+    }
+
+    .game-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(32px, 5vw, 50px);
+      line-height: 1.04;
+      margin: 0 0 8px;
+      letter-spacing: 0.04em;
+      background: linear-gradient(180deg, #ffffff 10%, #7bf5ff 55%, #ffd85e 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 12px rgba(45, 224, 245, 0.4));
+    }
+
+    .subtitle {
+      font-size: 16px;
+      color: #b8f5fb;
+      margin: 0 0 18px;
+      line-height: 1.45;
+    }
+
+    .organelle-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .org-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      background: rgba(3, 24, 34, 0.8);
+      border: 1px solid rgba(110, 235, 245, 0.35);
+      color: #dffcff;
+    }
+
+    .cta-btn {
+      cursor: pointer;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 20px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #03222b;
+      background: linear-gradient(180deg, #7dffea 0%, #2be0d8 52%, #18b8c4 100%);
+      border: 2px solid #c9fff8;
+      border-radius: 16px;
+      padding: 13px 34px;
+      min-height: 52px;
+      box-shadow: 0 6px 24px rgba(40, 232, 226, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover, .cta-btn:focus-visible {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .cta-btn:active {
+      transform: scale(0.97);
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .secondary-btn {
+      cursor: pointer;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      color: #cbfaff;
+      background: rgba(8, 52, 68, 0.88);
+      border: 1.5px solid rgba(92, 236, 246, 0.5);
+      border-radius: 14px;
+      padding: 11px 20px;
+      min-height: 46px;
+    }
+
+    /* Upgrade Cards Grid */
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin: 18px 0 6px;
+      text-align: left;
+    }
+
+    .upgrade-card {
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(10, 58, 74, 0.92), rgba(5, 30, 42, 0.96));
+      border: 2px solid rgba(92, 236, 246, 0.42);
+      color: #e9fdff;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      text-align: left;
+    }
+
+    .upgrade-card:hover:not(:disabled) {
+      transform: translateY(-3px);
+      border-color: #7df9ff;
+      box-shadow: 0 8px 24px rgba(45, 224, 245, 0.3);
+    }
+
+    .upgrade-card:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .upgrade-card.cat-overclock { border-color: rgba(255, 134, 72, 0.65); }
+    .upgrade-card.cat-pathway   { border-color: rgba(84, 235, 255, 0.72); }
+    .upgrade-card.cat-evolution { border-color: rgba(132, 245, 118, 0.72); }
+
+    .upg-badge {
+      display: inline-block;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+
+    .cat-overclock .upg-badge { background: rgba(255, 122, 58, 0.25); color: #ffb284; }
+    .cat-pathway .upg-badge   { background: rgba(66, 228, 255, 0.22); color: #8ff3ff; }
+    .cat-evolution .upg-badge { background: rgba(112, 240, 108, 0.22); color: #a7ff9e; }
+
+    .upg-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      color: #ffffff;
+      margin: 2px 0 0;
+      line-height: 1.2;
+    }
+
+    .upg-desc {
+      font-size: 14px;
+      color: #bfeef5;
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    .upg-cost {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      color: #ffe072;
+      padding-top: 6px;
+      border-top: 1px solid rgba(130, 235, 245, 0.2);
+    }
+
+    /* Legend Grid */
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      text-align: left;
+      margin: 14px 0 18px;
+    }
+
+    .legend-item {
+      background: rgba(4, 26, 36, 0.82);
+      border: 1px solid rgba(92, 236, 246, 0.3);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .legend-item strong {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .legend-item p {
+      margin: 0;
+      font-size: 13px;
+      color: #bceef5;
+      line-height: 1.35;
+    }
+
+    .stats-summary {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin: 14px 0 20px;
+    }
+
+    .summary-box {
+      background: rgba(4, 26, 36, 0.85);
+      border: 1px solid rgba(92, 236, 246, 0.35);
+      border-radius: 14px;
+      padding: 10px 18px;
+      min-width: 120px;
+    }
+
+    .summary-box .stat-val {
+      font-size: 24px;
+      color: #7df9ff;
+    }
+
+    /* Responsive adjustments for narrow editor pane & phones */
+    @media (max-width: 880px) {
+      .bio-pill { padding: 5px 9px; gap: 6px; }
+      .stat-val { font-size: 15px; }
+      .stat-label { font-size: 10px; }
+      .bar-wrap { width: 72px; }
+      .upgrade-grid { grid-template-columns: 1fr; }
+      .legend-grid { grid-template-columns: 1fr; }
+      #tip-strip { font-size: 12px; max-width: 340px; }
+    }
+
+    @media (max-height: 460px) {
+      #ui-layer { padding: 6px 10px; }
+      #hud-top { flex-wrap: nowrap; gap: 6px; }
+      .hud-group { flex-wrap: nowrap; gap: 5px; }
+      .bio-pill { padding: 3px 7px; border-radius: 10px; gap: 5px; }
+      .bio-pill.health-pill { min-width: 118px; }
+      .stat-label { font-size: 9px; }
+      .stat-val { font-size: 13px; }
+      .hud-btn { padding: 5px 9px; min-height: 36px; min-width: 36px; font-size: 12px; }
+      #alert-banner { top: 48px; font-size: 12px; padding: 4px 12px; }
+      #tip-strip { font-size: 11px; padding: 5px 9px; max-width: 360px; }
+      #glycogen-btn { padding: 6px 12px; min-height: 38px; font-size: 13px; }
+      .bio-panel { padding: 14px 18px; }
+      .game-title { font-size: 28px; }
+      .subtitle { font-size: 13px; margin-bottom: 10px; }
+      .organelle-chips { margin-bottom: 10px; }
+      .upgrade-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+      .upgrade-card { padding: 10px; gap: 6px; }
+      .upg-title { font-size: 14px; }
+      .upg-desc { font-size: 12px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="ui-layer" class="hud-hidden">
+    <div id="hud-top">
+      <div class="hud-group">
+        <div class="bio-pill atp-pill">
+          <span class="stat-dot dot-atp"></span>
+          <div class="stat-block">
+            <span class="stat-label">ATP Energy</span>
+            <span class="stat-val" id="val-atp">60</span>
+          </div>
+        </div>
+        <div class="bio-pill">
+          <span class="stat-dot dot-glu"></span>
+          <div class="stat-block">
+            <span class="stat-label">Glucose</span>
+            <span class="stat-val" id="val-glucose">50</span>
+          </div>
+        </div>
+        <div class="bio-pill">
+          <span class="stat-dot dot-o2"></span>
+          <div class="stat-block">
+            <span class="stat-label">Oxygen O₂</span>
+            <span class="stat-val" id="val-oxygen">50</span>
+          </div>
+        </div>
+        <div class="bio-pill health-pill">
+          <div class="stat-block" style="width:100%">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+              <span class="stat-label">Cell Health</span>
+              <span class="stat-label" id="val-toxins" style="color:#b2ff96;">Toxins 0%</span>
+            </div>
+            <div class="bar-wrap" style="width:100%">
+              <div class="bar-fill" id="bar-health"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="bio-pill quota-pill">
+          <span class="stat-dot dot-ves"></span>
+          <div class="stat-block">
+            <span class="stat-label" id="val-shift">Shift 1</span>
+            <span class="stat-val" id="val-quota">0 / 4 Proteins</span>
+          </div>
+        </div>
+        <div class="bio-pill">
+          <div class="stat-block">
+            <span class="stat-label">Score</span>
+            <span class="stat-val" id="val-score">0</span>
+          </div>
+        </div>
+        <button id="btn-legend" class="hud-btn" type="button" aria-label="How to Play and Organelle Guide">? Guide</button>
+        <button id="btn-mute" class="hud-btn" type="button" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <div id="alert-banner">TOXIN SURGE — Scrub waste with Lysosomes!</div>
+
+    <div id="hud-bottom">
+      <div id="tip-strip">Route: Nucleus (mRNA) → Rough ER (Protein) → Golgi (Vesicle) → Membrane. Click Mitochondria for ATP!</div>
+      <button id="glycogen-btn" type="button">
+        <span>⚡ Glycogen Reserve</span>
+        <span id="glycogen-cd" style="font-size:12px;color:#ffe699;">READY</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Title Overlay (over live animated cell) -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="bio-panel">
+      <h1 class="game-title">CELL CITY COMMAND</h1>
+      <p class="subtitle">Orchestrate a bustling eukaryotic cell! Process glucose into golden ATP, route mRNA blueprints into exported proteins, and clear toxic waste before the organism stalls.</p>
+      <div class="organelle-chips">
+        <span class="org-chip"><span class="stat-dot" style="background:#d94dff;"></span>Nucleus · mRNA</span>
+        <span class="org-chip"><span class="stat-dot" style="background:#2be6ff;"></span>Rough ER · Ribosomes</span>
+        <span class="org-chip"><span class="stat-dot" style="background:#ffaa3b;"></span>Golgi · Vesicles</span>
+        <span class="org-chip"><span class="stat-dot" style="background:#ff6b42;"></span>Mitochondria · ATP</span>
+        <span class="org-chip"><span class="stat-dot" style="background:#6cff52;"></span>Lysosomes · Cleanup</span>
+      </div>
+      <div class="cta-row">
+        <button id="btn-start" class="cta-btn" type="button" disabled>Loading Cell...</button>
+        <button id="btn-title-guide" class="secondary-btn" type="button">Organelle Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Between-Shift Upgrade Overlay -->
+  <div id="upgrade-overlay" class="overlay-screen hidden">
+    <div class="bio-panel wide">
+      <h2 class="game-title" style="font-size:clamp(24px,3.6vw,36px);" id="upgrade-heading">SHIFT 1 COMPLETE!</h2>
+      <p class="subtitle" id="upgrade-sub">Choose a cellular adaptation before the next Organism Order begins.</p>
+      <div class="upgrade-grid" id="upgrade-grid"></div>
+    </div>
+  </div>
+
+  <!-- How to Play / Organelle Legend Overlay -->
+  <div id="legend-overlay" class="overlay-screen hidden">
+    <div class="bio-panel wide">
+      <h2 class="game-title" style="font-size:clamp(24px,3.5vw,34px);">ORGANELLE COMMAND GUIDE</h2>
+      <p class="subtitle" id="controls-copy" style="margin-bottom:10px;">Click or drag between organelles to route molecules. Tap waste clumps to scrub toxins, tap steaming stations to vent heat, and catch drifting glucose/O₂ motes!</p>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <strong style="color:#e685ff;">Nucleus (DNA Control Center)</strong>
+          <p>Transcribes <b>mRNA blueprints</b>. Click to synthesize faster, then drag/click to route mRNA to the Rough ER.</p>
+        </div>
+        <div class="legend-item">
+          <strong style="color:#5ef2ff;">Rough ER &amp; Ribosomes (Protein Factory)</strong>
+          <p>Uses mRNA + 10 ATP to translate <b>raw proteins</b>. Route completed proteins to the Golgi Apparatus.</p>
+        </div>
+        <div class="legend-item">
+          <strong style="color:#ffba52;">Golgi Apparatus (Packaging Hub)</strong>
+          <p>Packages raw proteins + 10 ATP into <b>export vesicles</b> and ships them out the Cell Membrane Export Port.</p>
+        </div>
+        <div class="legend-item">
+          <strong style="color:#ff8459;">Mitochondria (Powerhouse)</strong>
+          <p>Converts Glucose + O₂ into golden <b>ATP sparks</b> that power every station. Click for an instant ATP pump.</p>
+        </div>
+        <div class="legend-item">
+          <strong style="color:#8dff6b;">Lysosomes (Recycling Crew)</strong>
+          <p>Dispatches digestive enzymes to break down <b>toxic waste sludge</b> that slows down nearby stations.</p>
+        </div>
+        <div class="legend-item">
+          <strong style="color:#ffe478;">Heat, Rationing &amp; Motes</strong>
+          <p>Tap jammed stations to vent steam. Use the small <b>PWR</b> switch below any station to cool it or ration ATP. Catch floating motes for emergency fuel!</p>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-close-legend" class="cta-btn" type="button" style="font-size:17px;padding:10px 28px;min-height:46px;">Resume Cell</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay-screen hidden">
+    <div class="bio-panel">
+      <h2 class="game-title" style="font-size:clamp(28px,4.2vw,42px);">CELL HOMEOSTASIS LOST</h2>
+      <p class="subtitle" id="gameover-reason">Toxic buildup stalled cellular respiration.</p>
+      <div class="stats-summary">
+        <div class="summary-box">
+          <div class="stat-label">Shift Reached</div>
+          <div class="stat-val" id="go-shift">1</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-label">Proteins Exported</div>
+          <div class="stat-val" id="go-exported">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-label">Final Score</div>
+          <div class="stat-val" id="go-score">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-label">Best Score</div>
+          <div class="stat-val" id="go-best">0</div>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-restart" class="cta-btn" type="button">Restart Cell</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

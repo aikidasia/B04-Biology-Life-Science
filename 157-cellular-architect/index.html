@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Cellular Architect</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #040d12;
+      --panel-bg: rgba(7, 22, 30, 0.86);
+      --panel-border: rgba(62, 238, 198, 0.38);
+      --accent-emerald: #34f5a8;
+      --accent-cyan: #38e8ff;
+      --accent-violet: #c07bff;
+      --accent-amber: #ffbe4f;
+      --accent-crimson: #ff4b6e;
+      --text-main: #eefcf8;
+      --text-dim: #9ec4be;
+      --safe-top: max(12px, env(safe-area-inset-top));
+      --safe-bottom: max(12px, env(safe-area-inset-bottom));
+      --safe-left: max(12px, env(safe-area-inset-left));
+      --safe-right: max(12px, env(safe-area-inset-right));
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Low-energy / danger pulsing red vignette */
+    #danger-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0;
+      box-shadow: inset 0 0 95px 32px rgba(255, 38, 72, 0.85);
+      transition: opacity 0.14s ease-out;
+    }
+
+    /* Root UI overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .ui-interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Glassmorphic Microscope Panel */
+    .scope-panel {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 14px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(52, 245, 168, 0.08);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* Primary Button */
+    .btn-bio {
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #031512;
+      background: linear-gradient(135deg, #34f5a8 0%, #38e8ff 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      border-radius: 10px;
+      padding: 11px 22px;
+      font-size: 16px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(52, 245, 168, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+    .btn-bio:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(56, 232, 255, 0.55);
+      filter: brightness(1.06);
+    }
+    .btn-bio:active {
+      transform: scale(0.97);
+    }
+
+    .btn-ghost {
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-main);
+      background: rgba(12, 34, 44, 0.82);
+      border: 1.5px solid rgba(56, 232, 255, 0.38);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 14px;
+      min-height: 44px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .btn-ghost:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(20, 52, 66, 0.92);
+    }
+
+    /* Floating top-right audio control */
+    #top-utility {
+      position: fixed;
+      top: var(--safe-top);
+      right: var(--safe-right);
+      z-index: 45;
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .btn-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--accent-emerald);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+    .btn-icon:hover {
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    /* ================= TITLE OVERLAY ================= */
+    #title-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(4, 16, 22, 0.32) 0%, rgba(3, 10, 15, 0.78) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 640px;
+      width: 100%;
+      padding: 26px 28px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-eyebrow {
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      font-weight: 700;
+    }
+
+    .title-main {
+      margin: 0;
+      font-size: clamp(32px, 5vw, 50px);
+      line-height: 1.05;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, #34f5a8, #38e8ff 52%, #c07bff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 12px rgba(52, 245, 168, 0.35));
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-dim);
+      max-width: 500px;
+    }
+
+    .habitat-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      margin-top: 4px;
+    }
+
+    .habitat-btn {
+      font-family: 'Chakra Petch', sans-serif;
+      background: rgba(10, 28, 38, 0.85);
+      border: 1.5px solid rgba(158, 196, 190, 0.25);
+      border-radius: 11px;
+      padding: 10px 8px;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+    }
+    .habitat-btn:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(16, 44, 58, 0.92);
+    }
+    .habitat-btn.selected {
+      border-color: var(--accent-emerald);
+      background: rgba(20, 62, 56, 0.92);
+      box-shadow: 0 0 18px rgba(52, 245, 168, 0.28);
+    }
+    .habitat-btn .hab-type {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent-emerald);
+      font-weight: 700;
+    }
+    .habitat-btn .hab-name {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .title-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .title-best {
+      font-size: 13px;
+      color: var(--accent-amber);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    /* ================= BUILD PHASE HUD ================= */
+    #build-ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    }
+
+    .build-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-left: 48px; /* clear top-left host menu */
+      padding-right: 54px; /* clear audio icon */
+    }
+
+    .build-title-box {
+      padding: 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .build-badge {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-emerald);
+    }
+    .build-heading {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.15;
+    }
+    .build-hint {
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    .build-stats-box {
+      padding: 10px 14px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(62px, 1fr));
+      gap: 10px;
+    }
+    .stat-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+    .stat-val {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .build-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+    }
+
+    #build-tooltip {
+      padding: 7px 14px;
+      font-size: 13px;
+      color: var(--text-main);
+      max-width: 720px;
+      text-align: center;
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    #build-tooltip.locked-tip {
+      border-color: rgba(255, 75, 110, 0.65);
+      color: #ff9eb0;
+    }
+
+    .build-dock-row {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      width: 100%;
+      max-width: 1080px;
+      justify-content: center;
+    }
+
+    .organelle-dock {
+      display: flex;
+      gap: 8px;
+      padding: 8px 10px;
+      overflow-x: auto;
+      max-width: calc(100% - 170px);
+      scrollbar-width: thin;
+    }
+
+    .org-card {
+      position: relative;
+      flex: 0 0 auto;
+      width: 88px;
+      padding: 7px 5px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(56, 232, 255, 0.35);
+      background: rgba(11, 30, 40, 0.92);
+      color: var(--text-main);
+      cursor: grab;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      text-align: center;
+      transition: transform 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+    .org-card:hover:not(.locked) {
+      transform: translateY(-2px);
+      border-color: var(--accent-emerald);
+      box-shadow: 0 0 14px rgba(52, 245, 168, 0.3);
+    }
+    .org-card.selected {
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 16px rgba(255, 190, 79, 0.45);
+    }
+    .org-card.locked {
+      opacity: 0.46;
+      filter: grayscale(0.75);
+      border-color: rgba(255, 75, 110, 0.4);
+      cursor: not-allowed;
+    }
+    .org-card img, .org-card .org-swatch {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .org-swatch {
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .org-name {
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .org-tag {
+      font-size: 10px;
+      color: var(--accent-emerald);
+      font-weight: 700;
+    }
+    .org-card.locked .org-tag {
+      color: var(--accent-crimson);
+    }
+
+    .build-launch-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      justify-content: center;
+      min-width: 150px;
+    }
+    .slot-counter {
+      font-size: 12px;
+      text-align: center;
+      color: var(--accent-amber);
+      font-weight: 700;
+    }
+
+    /* ================= SURVIVAL PHASE HUD ================= */
+    #survival-ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    }
+
+    .surv-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-left: 48px;
+      padding-right: 54px;
+    }
+
+    .meters-panel {
+      padding: 8px 14px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .meter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 110px;
+    }
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .meter-bar {
+      width: 118px;
+      height: 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .meter-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 6px;
+      transition: width 0.08s linear;
+    }
+    .fill-energy { background: linear-gradient(90deg, #ffbe4f, #34f5a8); }
+    .fill-water { background: linear-gradient(90deg, #279eff, #38e8ff); }
+    .fill-hp { background: linear-gradient(90deg, #ff4b6e, #c07bff); }
+
+    .surv-meta {
+      padding: 8px 14px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .meta-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .meta-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+    .meta-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    #event-banner {
+      position: fixed;
+      top: calc(var(--safe-top) + 64px);
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(92vw, 680px);
+      padding: 6px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      border-color: rgba(255, 190, 79, 0.78);
+      color: #ffe39e;
+      text-align: center;
+      z-index: 25;
+    }
+    #event-banner.danger {
+      border-color: rgba(255, 75, 110, 0.85);
+      color: #ff9eb0;
+      box-shadow: 0 0 24px rgba(255, 75, 110, 0.4);
+    }
+
+    .surv-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .control-hint {
+      padding: 7px 12px;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    #btn-ability {
+      min-width: 158px;
+      font-size: 15px;
+      padding: 12px 18px;
+    }
+    #btn-ability:disabled {
+      opacity: 0.52;
+      filter: grayscale(0.5);
+      cursor: default;
+    }
+
+    /* ================= LAB & GAMEOVER MODALS ================= */
+    #lab-screen, #gameover-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(3, 11, 16, 0.74);
+      pointer-events: auto;
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      max-width: 760px;
+      width: 100%;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 26px;
+      color: var(--accent-emerald);
+    }
+    .modal-sub {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-dim);
+    }
+
+    .lab-section-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent-cyan);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .lab-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .lab-option {
+      font-family: 'Chakra Petch', sans-serif;
+      text-align: left;
+      background: rgba(10, 30, 40, 0.9);
+      border: 1.5px solid rgba(56, 232, 255, 0.32);
+      border-radius: 11px;
+      padding: 11px 12px;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: all 0.14s ease;
+    }
+    .lab-option:hover {
+      border-color: var(--accent-emerald);
+      transform: translateY(-1px);
+    }
+    .lab-option.picked {
+      border-color: var(--accent-emerald);
+      background: rgba(20, 62, 56, 0.92);
+      box-shadow: 0 0 18px rgba(52, 245, 168, 0.3);
+    }
+    .lab-option .opt-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .lab-option .opt-desc {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.3;
+    }
+    .lab-option .opt-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-amber);
+    }
+
+    .lab-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .summary-box {
+      background: rgba(10, 28, 38, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.28);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .summary-box .s-val {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--accent-emerald);
+    }
+    .summary-box .s-lbl {
+      font-size: 12px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    /* Compact adjustments for landscape phones (844x390) & 820px editor pane */
+    @media (max-height: 460px), (max-width: 900px) {
+      .title-card { padding: 16px 18px; gap: 8px; }
+      .title-sub { font-size: 13px; }
+      .build-header { padding-left: 44px; padding-right: 50px; }
+      .build-title-box { padding: 6px 10px; }
+      .build-heading { font-size: 16px; }
+      .build-hint { display: none; }
+      .build-stats-box { padding: 6px 10px; gap: 8px; }
+      .stat-val { font-size: 14px; }
+      .build-dock-row { gap: 6px; }
+      .organelle-dock { gap: 5px; padding: 5px 6px; max-width: calc(100% - 134px); }
+      .org-card { width: 72px; padding: 4px 3px; }
+      .org-card img, .org-card .org-swatch { width: 24px; height: 24px; }
+      .org-name { font-size: 9.5px; }
+      .org-tag { font-size: 8.5px; }
+      .build-launch-col { min-width: 126px; }
+      .build-launch-col .btn-bio { padding: 8px 10px; font-size: 13px; }
+      #build-tooltip { font-size: 12px; padding: 4px 10px; min-height: 26px; }
+      .meter-bar { width: 84px; height: 8px; }
+      .meter-group { min-width: 86px; }
+      .meters-panel { padding: 6px 10px; gap: 10px; }
+      .surv-meta { padding: 6px 10px; gap: 10px; }
+      .meta-val { font-size: 15px; }
+      .control-hint { font-size: 11px; padding: 5px 9px; }
+      .lab-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .modal-card { padding: 14px 16px; gap: 10px; }
+      .modal-title { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="danger-vignette"></div>
+
+  <div id="top-utility">
+    <button id="btn-mute" class="btn-icon" title="Toggle Audio" aria-label="Toggle Audio">SFX</button>
+  </div>
+
+  <div id="ui-root">
+    <!-- TITLE SCREEN -->
+    <div id="title-screen">
+      <div class="scope-panel title-card">
+        <div class="title-eyebrow">Bio-Architecture Microscopy Lab</div>
+        <h1 class="title-main">CELLULAR ARCHITECT</h1>
+        <p class="title-sub">
+          Assemble legally compatible organelles under the microscope to survive three extreme habitats:
+          Plant Cells, Animal Cells, and Extremophile Prokaryotes.
+        </p>
+
+        <div class="habitat-selector" id="title-habitats"></div>
+
+        <div class="title-actions">
+          <button id="btn-start-game" class="btn-bio">Start Lab</button>
+        </div>
+        <div class="title-best" id="title-best-score">Best Bio-Score: 0</div>
+      </div>
+    </div>
+
+    <!-- BUILD PHASE UI -->
+    <div id="build-ui" class="hidden">
+      <div class="build-header">
+        <div class="scope-panel build-title-box">
+          <div class="build-badge" id="build-habitat-badge">ROUND 1 · PLANT CELL</div>
+          <h2 class="build-heading" id="build-habitat-name">Sunlit Dry Meadow</h2>
+          <div class="build-hint" id="build-hint-text">Drag or click compatible organelles to install. Click placed organelles to remove.</div>
+        </div>
+        <div class="scope-panel build-stats-box">
+          <div class="stat-pill"><span class="stat-label">Energy</span><span class="stat-val" id="stat-energy">100</span></div>
+          <div class="stat-pill"><span class="stat-label">Turgor</span><span class="stat-val" id="stat-turgor">100</span></div>
+          <div class="stat-pill"><span class="stat-label">Defense</span><span class="stat-val" id="stat-defense">10</span></div>
+          <div class="stat-pill"><span class="stat-label">Mobility</span><span class="stat-val" id="stat-mobility">0</span></div>
+        </div>
+      </div>
+
+      <div class="build-footer">
+        <div class="scope-panel" id="build-tooltip">Select an organelle below to inspect biological compatibility.</div>
+        <div class="build-dock-row">
+          <div class="scope-panel organelle-dock ui-interactive" id="organelle-dock"></div>
+          <div class="build-launch-col ui-interactive">
+            <div class="slot-counter" id="build-slot-counter">Slots: 0 / 5</div>
+            <button id="btn-launch-survival" class="btn-bio">Begin Survival</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SURVIVAL PHASE UI -->
+    <div id="survival-ui" class="hidden">
+      <div class="surv-top">
+        <div class="scope-panel meters-panel">
+          <div class="meter-group">
+            <div class="meter-head"><span style="color:#ffbe4f">Energy</span><span id="val-energy">100%</span></div>
+            <div class="meter-bar"><div class="meter-fill fill-energy" id="bar-energy"></div></div>
+          </div>
+          <div class="meter-group">
+            <div class="meter-head"><span style="color:#38e8ff">Water</span><span id="val-water">100%</span></div>
+            <div class="meter-bar"><div class="meter-fill fill-water" id="bar-water"></div></div>
+          </div>
+          <div class="meter-group">
+            <div class="meter-head"><span style="color:#c07bff">Integrity</span><span id="val-hp">100%</span></div>
+            <div class="meter-bar"><div class="meter-fill fill-hp" id="bar-hp"></div></div>
+          </div>
+        </div>
+
+        <div class="scope-panel surv-meta">
+          <div class="meta-col"><span class="meta-label">Time</span><span class="meta-val" id="val-timer">45s</span></div>
+          <div class="meta-col"><span class="meta-label">Score</span><span class="meta-val" id="val-score">0</span></div>
+          <div class="meta-col"><span class="meta-label">Clone</span><span class="meta-val" style="color:#34f5a8" id="val-mult">x1.0</span></div>
+        </div>
+      </div>
+
+      <div id="event-banner" class="scope-panel hidden">ENVIRONMENTAL SHIFT</div>
+
+      <div class="surv-bottom">
+        <div class="scope-panel control-hint" id="surv-control-hint">Drag/WASD to steer · Space for ability</div>
+        <button id="btn-ability" class="btn-bio ui-interactive">Turgor Pulse</button>
+      </div>
+    </div>
+
+    <!-- BETWEEN-ROUND EVOLUTION LAB -->
+    <div id="lab-screen" class="hidden">
+      <div class="scope-panel modal-card">
+        <div class="modal-head">
+          <div>
+            <h2 class="modal-title" id="lab-title">Specimen Survived!</h2>
+            <p class="modal-sub" id="lab-subtitle">Select an organelle mutation, cloning boost, and specimen stain before the next habitat.</p>
+          </div>
+          <div class="title-best" id="lab-score-display">Score: 0 · Clone x1.0</div>
+        </div>
+
+        <div>
+          <div class="lab-section-title">1. Organelle Mutation (Choose One)</div>
+          <div class="lab-grid" id="lab-mutations"></div>
+        </div>
+
+        <div>
+          <div class="lab-section-title">2. Cellular Cloning Multiplier &amp; Specimen Catalog Skin</div>
+          <div class="lab-grid" id="lab-clones-skins"></div>
+        </div>
+
+        <div class="lab-footer">
+          <div class="modal-sub" id="lab-next-habitat-info">Next Habitat: Mobile Bloodstream (Animal Cell)</div>
+          <button id="btn-next-round" class="btn-bio">Continue to Build</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER SCREEN -->
+    <div id="gameover-screen" class="hidden">
+      <div class="scope-panel modal-card" style="max-width: 520px; text-align: center;">
+        <div class="title-eyebrow" style="color:#ff4b6e">Cellular Collapse</div>
+        <h2 class="modal-title" style="color:#ff9eb0" id="gameover-reason">Energy Depleted</h2>
+        <p class="modal-sub" id="gameover-tip">Balance chloroplasts, mitochondria, and water-regulating organelles for your habitat.</p>
+        <div class="summary-grid">
+          <div class="summary-box"><div class="s-val" id="go-score">0</div><div class="s-lbl">Bio-Score</div></div>
+          <div class="summary-box"><div class="s-val" id="go-round">1</div><div class="s-lbl">Round</div></div>
+          <div class="summary-box"><div class="s-val" id="go-best">0</div><div class="s-lbl">Best</div></div>
+        </div>
+        <div class="title-actions" style="margin-top: 8px;">
+          <button id="btn-retry-round" class="btn-bio">Rebuild Cell</button>
+          <button id="btn-back-title" class="btn-ghost">Main Lab</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

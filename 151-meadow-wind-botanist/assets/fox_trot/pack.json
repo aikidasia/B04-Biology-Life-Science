@@ -1,0 +1,91 @@
+{
+  "fox_trot": {
+    "files": [
+      {
+        "type": "image",
+        "key": "fox_trot__f000",
+        "url": "assets/fox_trot/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f001",
+        "url": "assets/fox_trot/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f002",
+        "url": "assets/fox_trot/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f003",
+        "url": "assets/fox_trot/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f004",
+        "url": "assets/fox_trot/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f005",
+        "url": "assets/fox_trot/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f006",
+        "url": "assets/fox_trot/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f007",
+        "url": "assets/fox_trot/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f008",
+        "url": "assets/fox_trot/frame_008.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f009",
+        "url": "assets/fox_trot/frame_009.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f010",
+        "url": "assets/fox_trot/frame_010.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f011",
+        "url": "assets/fox_trot/frame_011.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f012",
+        "url": "assets/fox_trot/frame_012.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f013",
+        "url": "assets/fox_trot/frame_013.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f014",
+        "url": "assets/fox_trot/frame_014.png"
+      },
+      {
+        "type": "image",
+        "key": "fox_trot__f015",
+        "url": "assets/fox_trot/frame_015.png"
+      },
+      {
+        "type": "animation",
+        "key": "fox_trot__anims",
+        "url": "assets/fox_trot/animation.json"
+      }
+    ]
+  }
+}

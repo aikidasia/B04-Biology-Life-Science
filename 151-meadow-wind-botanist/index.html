@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Meadow Wind Botanist</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #e9f2e1;
+      font-family: 'VarelaRound', Georgia, serif;
+      color: #3a2b1c;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .parchment {
+      background: linear-gradient(180deg, rgba(252, 246, 229, 0.94) 0%, rgba(242, 232, 205, 0.94) 100%);
+      border: 2px solid #8a6c45;
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(48, 36, 20, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .btn-botanical {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      color: #2f2316;
+      background: linear-gradient(180deg, #f8ecd0 0%, #e7d3a3 100%);
+      border: 2px solid #7d5f3a;
+      border-radius: 10px;
+      padding: 7px 13px;
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 2px 5px rgba(48, 36, 20, 0.2);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .btn-botanical:hover {
+      filter: brightness(1.05);
+    }
+
+    .btn-botanical:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #74b756 0%, #4e8c39 100%);
+      border-color: #2f5b22;
+      color: #fffdf5;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #f5c953 0%, #d89b2b 100%);
+      border-color: #8b5c12;
+      color: #352106;
+    }
+
+    /* Title Screen Overlay (over live animated meadow) */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(255, 248, 224, 0.18) 0%, rgba(45, 58, 36, 0.32) 100%);
+      transition: opacity 0.3s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .title-card {
+      max-width: 540px;
+      width: 92%;
+      padding: 24px 28px;
+      text-align: center;
+    }
+
+    .title-badge {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #4b7034;
+      background: rgba(116, 183, 86, 0.18);
+      border: 1px solid rgba(75, 112, 52, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 8px;
+    }
+
+    .title-heading {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(30px, 5vw, 48px);
+      line-height: 1.08;
+      margin: 4px 0 10px;
+      color: #2f4a21;
+      text-shadow: 0 2px 0 rgba(255, 250, 232, 0.9);
+    }
+
+    .title-sub {
+      font-size: clamp(14px, 2vw, 16px);
+      line-height: 1.45;
+      color: #54412c;
+      margin: 0 0 18px;
+    }
+
+    .title-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .title-actions .btn-botanical {
+      font-size: 17px;
+      padding: 11px 24px;
+      min-height: 46px;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      padding: 6px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      line-height: 1.2;
+    }
+
+    .hud-stage-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 17px;
+      color: #2f4a21;
+    }
+
+    .hud-stat {
+      font-weight: 700;
+      color: #6a4c23;
+    }
+
+    .weather-pill {
+      background: linear-gradient(180deg, rgba(235, 247, 252, 0.94) 0%, rgba(215, 236, 245, 0.94) 100%);
+      border-color: #567d93;
+      color: #244557;
+    }
+
+    .weather-pill.gale {
+      background: linear-gradient(180deg, rgba(255, 236, 204, 0.96) 0%, rgba(246, 206, 152, 0.96) 100%);
+      border-color: #b56522;
+      color: #6b340a;
+    }
+
+    /* Center Status Toast */
+    #toast-banner {
+      align-self: center;
+      padding: 8px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #2f4a21;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      text-align: center;
+      max-width: min(90vw, 520px);
+    }
+
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #toast-banner.warn {
+      color: #8a3a18;
+      border-color: #b55a2b;
+      background: linear-gradient(180deg, rgba(255, 241, 224, 0.96), rgba(249, 221, 194, 0.96));
+    }
+
+    /* Bottom Seed Design Workshop Tray */
+    #workshop-tray {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      width: 100%;
+      max-width: 1120px;
+      align-self: center;
+    }
+
+    .pod-builder {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .pod-label {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      color: #46321d;
+      line-height: 1.15;
+    }
+
+    .slot-list {
+      display: flex;
+      gap: 6px;
+    }
+
+    .seed-slot {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      border: 2px dashed #8c7048;
+      background: rgba(255, 252, 240, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .seed-slot.filled {
+      border-style: solid;
+      border-color: #548a3b;
+      background: rgba(235, 248, 222, 0.9);
+    }
+
+    .seed-slot.drag-over {
+      border-color: #d89b2b;
+      background: rgba(255, 243, 200, 0.95);
+      transform: scale(1.06);
+    }
+
+    .seed-slot img {
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .seed-slot .slot-plus {
+      font-size: 18px;
+      color: #9e845c;
+      font-weight: 700;
+    }
+
+    .trait-cards {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 0;
+      flex: 1;
+      justify-content: center;
+    }
+
+    .trait-card {
+      pointer-events: auto;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      min-height: 48px;
+      min-width: 112px;
+      border-radius: 10px;
+      border: 2px solid #96774d;
+      background: linear-gradient(180deg, #fffaf0 0%, #f3e6ca 100%);
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+      flex-shrink: 0;
+    }
+
+    .trait-card:hover {
+      border-color: #5a8f3d;
+      transform: translateY(-2px);
+      box-shadow: 0 3px 8px rgba(48, 36, 20, 0.18);
+    }
+
+    .trait-card.active {
+      border-color: #4b8734;
+      background: linear-gradient(180deg, #eef9e3 0%, #d8efc5 100%);
+      box-shadow: 0 0 0 2px rgba(75, 135, 52, 0.25);
+    }
+
+    .trait-card.locked {
+      opacity: 0.48;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    .trait-card img {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .trait-meta {
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      line-height: 1.15;
+    }
+
+    .trait-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #2f2316;
+    }
+
+    .trait-hint {
+      font-size: 11px;
+      color: #5e4b34;
+    }
+
+    .launch-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Modals (Stage Complete / Stage Select / Victory Feast) */
+    #modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(34, 44, 28, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    #modal-overlay.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      max-width: 520px;
+      width: 94%;
+      padding: 22px 24px;
+      text-align: center;
+    }
+
+    .modal-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(24px, 4vw, 32px);
+      margin: 0 0 8px;
+      color: #2f4a21;
+    }
+
+    .modal-body {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #4d3b27;
+      margin: 0 0 16px;
+    }
+
+    .reward-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .reward-chip {
+      background: rgba(255, 250, 232, 0.9);
+      border: 1.5px solid #c29b45;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #5a3f11;
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .stage-btn {
+      flex-direction: column;
+      padding: 10px;
+      text-align: center;
+      gap: 3px;
+    }
+
+    .stage-btn.current {
+      border-color: #4b8734;
+      background: linear-gradient(180deg, #eef9e3 0%, #d8efc5 100%);
+    }
+
+    /* Compact phone landscape layout */
+    @media (max-height: 460px), (max-width: 860px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .hud-stage-title {
+        font-size: 14px;
+      }
+      .btn-botanical {
+        font-size: 12px;
+        padding: 5px 10px;
+        min-height: 36px;
+      }
+      #workshop-tray {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .seed-slot {
+        width: 42px;
+        height: 42px;
+      }
+      .trait-card {
+        min-width: 96px;
+        min-height: 42px;
+        padding: 4px 7px;
+      }
+      .trait-card img {
+        width: 26px;
+        height: 26px;
+      }
+      .trait-name {
+        font-size: 12px;
+      }
+      .trait-hint {
+        font-size: 10px;
+      }
+      .pod-label {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <div id="hud-top" style="display:none;">
+      <div class="hud-group">
+        <div class="parchment hud-pill">
+          <span class="hud-stage-title" id="hud-stage-name">1. Sunlit Hillside</span>
+          <span class="hud-stat" id="hud-blooms">Blooms 0/2</span>
+          <span class="hud-stat" id="hud-sprouts">Slots: 1</span>
+        </div>
+        <div class="parchment hud-pill weather-pill" id="hud-weather">
+          <span id="hud-wind-label">Gentle Breeze →</span>
+        </div>
+      </div>
+      <div class="hud-group">
+        <button class="btn-botanical" id="btn-scout" title="Peek across the meadow">Scout</button>
+        <button class="btn-botanical" id="btn-reset-seed" title="Return seed to canopy">New Seed</button>
+        <button class="btn-botanical" id="btn-stages" title="Choose meadow stage">Stages</button>
+        <button class="btn-botanical" id="btn-audio" title="Toggle music &amp; sounds">Sound On</button>
+      </div>
+    </div>
+
+    <div class="parchment" id="toast-banner"></div>
+
+    <div class="parchment" id="workshop-tray" style="display:none;">
+      <div class="pod-builder">
+        <div class="pod-label">Seed<br>Design</div>
+        <div class="slot-list" id="slot-list"></div>
+      </div>
+
+      <div class="trait-cards" id="trait-cards"></div>
+
+      <div class="launch-controls">
+        <button class="btn-botanical btn-primary" id="btn-launch">Release Seed</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="title-overlay">
+    <div class="parchment title-card">
+      <div class="title-badge">Botanical Trajectory Sim</div>
+      <h1 class="title-heading">Meadow Wind Botanist</h1>
+      <p class="title-sub">
+        Attach parachutes, maple wings, coconut husks, or hooked burrs to carry seeds beyond the parent tree's shade into sunlit meadow clearings.
+      </p>
+      <div class="title-actions">
+        <button class="btn-botanical btn-primary" id="btn-start" disabled>Loading Meadow...</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-overlay" class="hidden">
+    <div class="parchment modal-card" id="modal-content"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

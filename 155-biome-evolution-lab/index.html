@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Biome Evolution Lab</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #13313a;
+      --cream: #fff8e7;
+      --cream-warm: #f7ebd2;
+      --teal: #1d9a8c;
+      --teal-dark: #126b63;
+      --amber: #f59e0b;
+      --coral: #ef5b4f;
+      --sky: #38bdf8;
+      --gold: #facc15;
+      --mint: #34d399;
+      --border: 3px solid #13313a;
+      --shadow: 0 4px 0 #13313a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #102a33;
+      font-family: 'VarelaRound', sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .pointer-auto {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Typography helpers */
+    .font-display {
+      font-family: 'LilitaOne', sans-serif;
+      letter-spacing: 0.03em;
+    }
+
+    /* Tactile game buttons */
+    .lab-btn {
+      font-family: 'LilitaOne', sans-serif;
+      letter-spacing: 0.04em;
+      border: var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+      padding: 10px 20px;
+      font-size: 18px;
+      color: #fff;
+      text-shadow: 0 2px 0 rgba(19, 49, 58, 0.75);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .lab-btn:hover {
+      filter: brightness(1.06);
+    }
+    .lab-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #13313a;
+    }
+    .lab-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .lab-btn-primary {
+      background: linear-gradient(180deg, #27c2a9 0%, #158a7c 100%);
+    }
+    .lab-btn-amber {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+    }
+    .lab-btn-coral {
+      background: linear-gradient(180deg, #fb7165 0%, #dc2626 100%);
+    }
+    .lab-btn-cream {
+      background: linear-gradient(180deg, #fffdf7 0%, #efe1c4 100%);
+      color: var(--ink);
+      text-shadow: none;
+    }
+    .lab-btn-sm {
+      padding: 6px 12px;
+      font-size: 14px;
+      min-height: 36px;
+      border-radius: 12px;
+      box-shadow: 0 3px 0 #13313a;
+    }
+
+    /* Title screen overlay (live animated bio-dome behind!) */
+    #title-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(22px, env(safe-area-inset-top)) 20px max(26px, env(safe-area-inset-bottom));
+      pointer-events: auto;
+      background: radial-gradient(circle at 50% 62%, rgba(16, 42, 51, 0.04) 0%, rgba(16, 42, 51, 0.42) 100%);
+    }
+    .title-hero {
+      text-align: center;
+      margin-top: 4px;
+    }
+    .title-badge {
+      display: inline-block;
+      background: #13313a;
+      color: #fde68a;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 2px solid #fde68a;
+      margin-bottom: 8px;
+    }
+    .title-main {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(36px, 6.2vw, 64px);
+      line-height: 1.02;
+      color: #fff8e7;
+      margin: 0;
+      -webkit-text-stroke: 2.5px #13313a;
+      text-shadow: 0 5px 0 #13313a, 0 10px 24px rgba(0, 0, 0, 0.35);
+    }
+    .title-sub {
+      font-size: clamp(14px, 2vw, 18px);
+      color: #fff8e7;
+      background: rgba(19, 49, 58, 0.82);
+      border: 2px solid rgba(255, 248, 231, 0.45);
+      border-radius: 999px;
+      padding: 6px 18px;
+      margin: 10px auto 0;
+      display: inline-block;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    }
+    .title-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .title-cta {
+      font-size: clamp(20px, 2.8vw, 26px);
+      padding: 14px 36px;
+      border-radius: 20px;
+    }
+    .title-meta {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .meta-pill {
+      background: rgba(255, 248, 231, 0.94);
+      border: 2px solid #13313a;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      box-shadow: 0 2px 0 #13313a;
+    }
+
+    /* Top bar (shared between Lab & Expedition) */
+    #top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+    .hud-plate {
+      background: rgba(255, 248, 231, 0.95);
+      border: var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 8px 12px;
+    }
+    .hud-plate-dark {
+      background: rgba(19, 49, 58, 0.9);
+      color: #fff8e7;
+      border: 2.5px solid #fff8e7;
+      border-radius: 16px;
+      box-shadow: 0 4px 0 rgba(10, 25, 31, 0.85);
+      padding: 8px 12px;
+    }
+
+    /* Biome Forecast & Progress */
+    .biome-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .biome-pill {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 17px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 2px solid #13313a;
+      color: #fff;
+      text-shadow: 0 1px 0 rgba(0,0,0,0.6);
+    }
+    .biome-desert { background: #e67e22; }
+    .biome-tundra { background: #0284c7; }
+    .biome-ocean { background: #1e3a8a; }
+
+    .biome-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .biome-tab {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      border: 2px solid #13313a;
+      background: #efe1c4;
+      color: var(--ink);
+      cursor: pointer;
+      min-height: 36px;
+    }
+    .biome-tab.active {
+      background: #1d9a8c;
+      color: #fff;
+      text-shadow: 0 1px 0 #13313a;
+    }
+    .biome-tab.cleared::after {
+      content: ' ★';
+      color: #facc15;
+    }
+
+    .top-right-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .score-chip {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 17px;
+      background: #fff8e7;
+      border: var(--border);
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: 0 3px 0 #13313a;
+      white-space: nowrap;
+    }
+
+    /* Expedition Vital Meters */
+    #expedition-hud {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+    .exp-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .meters-grid {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: stretch;
+    }
+    .meter-box {
+      background: rgba(255, 248, 231, 0.95);
+      border: 2.5px solid #13313a;
+      border-radius: 14px;
+      box-shadow: 0 3px 0 #13313a;
+      padding: 6px 10px;
+      min-width: 148px;
+      flex: 1 1 148px;
+      max-width: 210px;
+    }
+    .meter-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      gap: 6px;
+    }
+    .meter-track {
+      position: relative;
+      height: 14px;
+      background: #d9d0bd;
+      border: 2px solid #13313a;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+    .temp-track {
+      background: linear-gradient(90deg, #38bdf8 0%, #34d399 38%, #34d399 62%, #ef4444 100%);
+    }
+    .temp-marker {
+      position: absolute;
+      top: -2px;
+      width: 8px;
+      height: 14px;
+      background: #fff8e7;
+      border: 2px solid #13313a;
+      border-radius: 4px;
+      transform: translateX(-50%);
+      transition: left 0.1s linear;
+    }
+    .meter-warn {
+      animation: pulseWarn 0.6s infinite alternate;
+      border-color: #dc2626 !important;
+    }
+    @keyframes pulseWarn {
+      from { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6), 0 3px 0 #13313a; }
+      to { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.15), 0 3px 0 #13313a; }
+    }
+
+    /* Progress bar */
+    .progress-box {
+      background: rgba(19, 49, 58, 0.9);
+      color: #fff8e7;
+      border: 2.5px solid #fff8e7;
+      border-radius: 14px;
+      padding: 6px 12px;
+      min-width: 190px;
+      flex: 1 1 200px;
+      max-width: 310px;
+      box-shadow: 0 3px 0 rgba(10, 25, 31, 0.85);
+    }
+    .progress-track {
+      position: relative;
+      height: 12px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 999px;
+      margin-top: 4px;
+      overflow: visible;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #34d399, #facc15);
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+    .disruption-pin {
+      position: absolute;
+      top: -4px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ef4444;
+      border: 2px solid #fff8e7;
+      transform: translateX(-50%);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    /* Disruption Alert Banner */
+    #disruption-banner {
+      align-self: center;
+      background: linear-gradient(90deg, #b91c1c, #ea580c);
+      color: #fff8e7;
+      border: 3px solid #fde68a;
+      border-radius: 999px;
+      padding: 6px 18px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(15px, 2.2vw, 20px);
+      letter-spacing: 0.04em;
+      box-shadow: 0 4px 0 #13313a;
+      text-shadow: 0 2px 0 rgba(0,0,0,0.45);
+      animation: bannerPop 0.35s ease;
+    }
+    @keyframes bannerPop {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Bio-Dome Lab Dock (bottom-right / bottom panel) */
+    #lab-dock {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .lab-main-panel {
+      background: rgba(255, 248, 231, 0.96);
+      border: var(--border);
+      border-radius: 20px;
+      box-shadow: 0 5px 0 #13313a;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .lab-top-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .budget-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 240px;
+    }
+    .budget-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      white-space: nowrap;
+    }
+    .budget-pips {
+      display: flex;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+    .budget-pip {
+      width: 14px;
+      height: 18px;
+      border-radius: 5px;
+      border: 2px solid #13313a;
+      background: #e5dcc5;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .budget-pip.used {
+      background: linear-gradient(180deg, #facc15, #f59e0b);
+      transform: scale(1.06);
+    }
+    .budget-pip.over {
+      background: #ef4444;
+    }
+
+    .tooltip-strip {
+      background: #13313a;
+      color: #fff8e7;
+      border-radius: 12px;
+      padding: 7px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tooltip-strong {
+      color: #fde68a;
+      font-weight: 700;
+    }
+    .tooltip-good { color: #6ee7b7; font-weight: 700; }
+    .tooltip-bad { color: #fca5a5; font-weight: 700; }
+
+    .trait-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .trait-card {
+      background: #fffdf7;
+      border: 2.5px solid #13313a;
+      border-radius: 14px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 3px 0 #13313a;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+      text-align: center;
+      min-height: 92px;
+    }
+    .trait-card:hover {
+      background: #fef3c7;
+      transform: translateY(-2px);
+    }
+    .trait-card.equipped {
+      background: #d1fae5;
+      border-color: #059669;
+      box-shadow: 0 3px 0 #065f46;
+    }
+    .trait-card.cant-afford {
+      opacity: 0.52;
+    }
+    .trait-cost-badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: #13313a;
+      color: #fde68a;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .trait-kind-badge {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: #e0f2fe;
+      color: #075985;
+      border: 1px solid #075985;
+    }
+    .trait-kind-badge.behavioral {
+      background: #ede9fe;
+      color: #5b21b6;
+      border-color: #5b21b6;
+    }
+    .trait-thumb {
+      width: 46px;
+      height: 46px;
+      object-fit: contain;
+      margin-top: 12px;
+    }
+    .trait-name {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--ink);
+      overflow-wrap: break-word;
+    }
+
+    /* Emergency Shedding Bar (during Expedition) */
+    #expedition-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    .shed-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: rgba(19, 49, 58, 0.88);
+      border: 2.5px solid #fff8e7;
+      border-radius: 16px;
+      padding: 6px 10px;
+      color: #fff8e7;
+    }
+    .shed-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      color: #fde68a;
+      margin-right: 4px;
+    }
+    .shed-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #fff8e7;
+      color: var(--ink);
+      border: 2px solid #13313a;
+      border-radius: 12px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 38px;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .shed-chip:hover {
+      background: #fee2e2;
+      border-color: #dc2626;
+      transform: translateY(-1px);
+    }
+    .shed-chip img {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+    }
+    .shed-tag {
+      background: #ef4444;
+      color: #fff;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 8px;
+      font-family: 'LilitaOne', sans-serif;
+    }
+    .controls-hint {
+      background: rgba(19, 49, 58, 0.82);
+      color: #fff8e7;
+      border: 2px solid rgba(255, 248, 231, 0.45);
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    /* Result Modal (Biome Cleared / Metabolic Crash / Grand Victory) */
+    #result-modal {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(16, 42, 51, 0.58);
+      padding: 16px;
+      pointer-events: auto;
+      z-index: 20;
+    }
+    .result-card {
+      background: #fff8e7;
+      border: 4px solid #13313a;
+      border-radius: 24px;
+      box-shadow: 0 8px 0 #13313a;
+      max-width: 520px;
+      width: 100%;
+      padding: 20px 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .result-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(26px, 4vw, 36px);
+      margin: 0;
+      color: #13313a;
+    }
+    .result-title.win { color: #059669; }
+    .result-title.crash { color: #dc2626; }
+    .result-body {
+      font-size: 15px;
+      line-height: 1.45;
+      margin: 0;
+      color: #1e3a44;
+    }
+    .result-notes {
+      background: #f3e8ce;
+      border: 2px solid #13313a;
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .result-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    /* Responsive adjustments for compact / mobile landscape screens */
+    @media (max-width: 900px) {
+      .trait-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .trait-card {
+        min-height: 76px;
+        padding: 4px;
+      }
+      .trait-thumb {
+        width: 34px;
+        height: 34px;
+        margin-top: 10px;
+      }
+      .meter-box {
+        min-width: 120px;
+        padding: 5px 8px;
+      }
+    }
+    @media (max-height: 460px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .lab-main-panel {
+        padding: 6px 10px;
+        gap: 5px;
+      }
+      .trait-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .trait-card {
+        min-height: 66px;
+        padding: 3px;
+      }
+      .trait-thumb {
+        width: 28px;
+        height: 28px;
+        margin-top: 12px;
+      }
+      .trait-name {
+        font-size: 10px;
+      }
+      .tooltip-strip {
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      .lab-btn {
+        min-height: 36px;
+        padding: 6px 14px;
+        font-size: 15px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="ui-root"></div>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

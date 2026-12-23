@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Dichotomous Key Safari</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #2c1e14;
+      --ink-soft: #5c4330;
+      --parchment: #f5ead2;
+      --parchment-deep: #e6d4b1;
+      --brass: #b88a3b;
+      --brass-light: #e5c376;
+      --emerald: #1c5c45;
+      --emerald-glow: #3ee6a8;
+      --crimson: #8f2626;
+      --crimson-bright: #c93b3b;
+      --amber: #c77b1e;
+      --teal: #1d5d63;
+      --safe-top: max(12px, env(safe-area-inset-top));
+      --safe-right: max(14px, env(safe-area-inset-right));
+      --safe-bottom: max(12px, env(safe-area-inset-bottom));
+      --safe-left: max(14px, env(safe-area-inset-left));
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #141c17;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* ==================== TOP HUD BAR ==================== */
+    #hud-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: var(--safe-top) var(--safe-right) 6px var(--safe-left);
+      width: 100%;
+    }
+    #hud-bar.visible {
+      display: flex;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brass-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(35, 25, 17, 0.92), rgba(22, 16, 11, 0.94));
+      border: 1.5px solid var(--brass);
+      border-radius: 6px;
+      padding: 5px 11px;
+      color: var(--parchment);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(229, 195, 118, 0.25);
+    }
+
+    .brass-pill .pill-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--brass-light);
+      font-weight: 700;
+    }
+
+    .brass-pill .pill-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff6e0;
+    }
+
+    .brass-pill.panic {
+      border-color: #f06543;
+      background: linear-gradient(180deg, rgba(96, 22, 18, 0.95), rgba(58, 12, 10, 0.96));
+      animation: panicPulse 0.65s infinite alternate;
+    }
+
+    .brass-pill.quarantine-pill {
+      border-color: #d4805b;
+    }
+
+    @keyframes panicPulse {
+      from { box-shadow: 0 0 8px rgba(240, 101, 67, 0.45); }
+      to { box-shadow: 0 0 18px rgba(240, 101, 67, 0.95); }
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 36px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1.5px solid var(--brass);
+      background: linear-gradient(180deg, rgba(46, 33, 21, 0.94), rgba(26, 19, 12, 0.96));
+      color: var(--brass-light);
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .hud-btn:hover {
+      background: linear-gradient(180deg, rgba(66, 48, 30, 0.96), rgba(38, 27, 17, 0.98));
+    }
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ==================== GAMEPLAY PLAYFIELD OVERLAY ==================== */
+    #playfield-layer {
+      display: none;
+      flex: 1;
+      width: 100%;
+      position: relative;
+      padding: 4px var(--safe-right) var(--safe-bottom) var(--safe-left);
+    }
+    #playfield-layer.visible {
+      display: grid;
+      grid-template-columns: 51% 49%;
+      align-items: center;
+    }
+
+    /* Left side hint bar at bottom of specimen page */
+    #specimen-caption-slot {
+      align-self: end;
+      justify-self: center;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: 92%;
+    }
+
+    .lens-hint {
+      background: rgba(245, 234, 210, 0.9);
+      border: 1px solid rgba(92, 67, 48, 0.45);
+      border-radius: 4px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      box-shadow: 0 2px 6px rgba(44, 30, 20, 0.18);
+      text-align: center;
+    }
+
+    .turn-pace-wrap {
+      width: 230px;
+      max-width: 78%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: rgba(26, 18, 12, 0.84);
+      border: 1px solid rgba(184, 138, 59, 0.75);
+      border-radius: 5px;
+      padding: 5px 10px 6px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+    .turn-pace-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #f5ead2;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+    }
+    .turn-pace-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(25, 18, 12, 0.72);
+      border: 1px solid var(--brass);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .turn-pace-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #34a875, #e5c376);
+      transition: width 0.15s linear;
+    }
+    .turn-pace-fill.warn {
+      background: linear-gradient(90deg, #d97a29, #e5c376);
+    }
+    .turn-pace-fill.danger {
+      background: linear-gradient(90deg, #c93b3b, #ff7b54);
+    }
+
+    /* Right page: Diegetic Parchment Field Key Ledger */
+    #ledger-panel {
+      pointer-events: auto;
+      justify-self: center;
+      width: min(440px, 94%);
+      max-height: calc(100dvh - 84px);
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(247, 237, 214, 0.93), rgba(235, 219, 186, 0.94));
+      border: 2px solid rgba(114, 83, 47, 0.65);
+      outline: 1px solid rgba(184, 138, 59, 0.4);
+      outline-offset: -6px;
+      border-radius: 6px;
+      padding: 18px 20px 16px;
+      box-shadow: 0 10px 28px rgba(15, 10, 5, 0.35), inset 0 0 24px rgba(143, 107, 58, 0.15);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      position: relative;
+    }
+
+    .ledger-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1.5px double rgba(92, 67, 48, 0.45);
+      padding-bottom: 7px;
+    }
+
+    .ledger-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--emerald);
+    }
+
+    .ledger-plate-id {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .breadcrumb-trail {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-height: 22px;
+    }
+
+    .crumb {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      background: rgba(28, 92, 69, 0.12);
+      border: 1px solid rgba(28, 92, 69, 0.32);
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .question-box {
+      background: rgba(255, 250, 238, 0.72);
+      border-left: 3px solid var(--brass);
+      padding: 11px 13px;
+      border-radius: 0 4px 4px 0;
+    }
+
+    .question-step {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      margin-bottom: 4px;
+    }
+
+    .question-text {
+      font-size: clamp(16px, 2.05vw, 20px);
+      line-height: 1.32;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .trait-tip {
+      margin: 6px 0 0;
+      font-size: 13px;
+      font-style: italic;
+      color: var(--ink-soft);
+      line-height: 1.3;
+    }
+
+    .gate-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .gate-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 54px;
+      padding: 10px 12px;
+      border-radius: 5px;
+      border: 2px solid var(--ink-soft);
+      font-family: 'Spectral', serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.1s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      box-shadow: 0 3px 0 rgba(44, 30, 20, 0.35);
+    }
+    .gate-btn:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .gate-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(44, 30, 20, 0.35);
+    }
+    .gate-btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .gate-btn.yes-btn {
+      background: linear-gradient(180deg, #287559, #1b523e);
+      border-color: #133c2d;
+      color: #f8f2e1;
+    }
+    .gate-btn.no-btn {
+      background: linear-gradient(180deg, #8e3b2e, #66271d);
+      border-color: #4a1a13;
+      color: #f8f2e1;
+    }
+
+    .gate-btn .btn-main {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .gate-btn .btn-sub {
+      font-size: 11px;
+      opacity: 0.9;
+      font-weight: 400;
+      text-align: center;
+    }
+
+    /* Feedback banners inside ledger */
+    .feedback-banner {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 5px;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    .feedback-banner.visible {
+      display: block;
+    }
+    .feedback-banner.success {
+      background: rgba(28, 92, 69, 0.14);
+      border: 1.5px solid var(--emerald);
+      color: #134432;
+    }
+    .feedback-banner.quarantine {
+      background: rgba(143, 38, 38, 0.14);
+      border: 1.5px solid var(--crimson);
+      color: #6b1717;
+    }
+    .feedback-banner .species-binomial {
+      font-style: italic;
+      font-weight: 700;
+      font-size: 17px;
+      color: var(--ink);
+    }
+    .feedback-banner .badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      vertical-align: middle;
+      color: #fff;
+    }
+    .badge.rare { background: #1d5d63; }
+    .badge.venomous { background: #9c2828; }
+    .badge.common { background: #6b5638; }
+
+    .ledger-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--ink-soft);
+      border-top: 1px solid rgba(92, 67, 48, 0.25);
+      padding-top: 6px;
+    }
+
+    /* ==================== TITLE & SUMMARY OVERLAYS ==================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(16, 26, 20, 0.42), rgba(10, 16, 12, 0.78));
+      pointer-events: auto;
+    }
+    .modal-overlay.visible {
+      display: flex;
+    }
+
+    .journal-card {
+      width: min(560px, 95vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #f6ebd3, #e7d5b0);
+      border: 3px solid var(--brass);
+      outline: 1.5px solid rgba(92, 67, 48, 0.5);
+      outline-offset: -8px;
+      border-radius: 8px;
+      padding: 26px 28px 24px;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65), inset 0 0 36px rgba(143, 107, 58, 0.2);
+      text-align: center;
+      color: var(--ink);
+    }
+
+    .card-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      margin-bottom: 6px;
+    }
+
+    .card-title {
+      font-size: clamp(28px, 4.5vw, 42px);
+      line-height: 1.1;
+      margin: 0 0 10px;
+      color: var(--ink);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .card-desc {
+      font-size: clamp(14px, 1.8vw, 16px);
+      line-height: 1.48;
+      color: var(--ink-soft);
+      margin: 0 auto 16px;
+      max-width: 46ch;
+    }
+
+    .trait-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .trait-pill {
+      padding: 4px 10px;
+      border-radius: 4px;
+      background: rgba(28, 92, 69, 0.1);
+      border: 1px solid rgba(28, 92, 69, 0.35);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .primary-cta {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 220px;
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 6px;
+      border: 2px solid #133c2d;
+      background: linear-gradient(180deg, #277357, #194d3a);
+      color: #fdf6e3;
+      font-family: 'Spectral', serif;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      box-shadow: 0 4px 0 #0f2e22, 0 8px 18px rgba(0, 0, 0, 0.25);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .primary-cta:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .primary-cta:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #0f2e22;
+    }
+
+    .control-note {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 16px;
+    }
+
+    .stat-box {
+      background: rgba(255, 250, 238, 0.72);
+      border: 1px solid rgba(114, 83, 47, 0.4);
+      border-radius: 5px;
+      padding: 10px 6px;
+    }
+    .stat-box .stat-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+    .stat-box .stat-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .catalog-list {
+      text-align: left;
+      max-height: 120px;
+      overflow-y: auto;
+      background: rgba(255, 250, 238, 0.6);
+      border: 1px solid rgba(114, 83, 47, 0.35);
+      border-radius: 5px;
+      padding: 8px 12px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .catalog-chip {
+      background: rgba(28, 92, 69, 0.12);
+      border: 1px solid rgba(28, 92, 69, 0.3);
+      border-radius: 3px;
+      padding: 2px 7px;
+      color: var(--ink);
+    }
+
+    /* ==================== COMPACT / MOBILE LANDSCAPE & PORTRAIT ==================== */
+    @media (max-height: 460px) {
+      #hud-bar { padding-top: 6px; padding-bottom: 2px; }
+      .brass-pill { padding: 3px 8px; gap: 5px; }
+      .brass-pill .pill-label { font-size: 10px; }
+      .brass-pill .pill-value { font-size: 13px; }
+      #ledger-panel { padding: 10px 14px; gap: 7px; max-height: calc(100dvh - 54px); }
+      .question-box { padding: 7px 10px; }
+      .question-text { font-size: 15px; }
+      .trait-tip { font-size: 11px; margin-top: 3px; }
+      .gate-btn { min-height: 44px; padding: 6px 8px; }
+      .gate-btn .btn-main { font-size: 15px; }
+      .gate-btn .btn-sub { font-size: 10px; }
+      .lens-hint { font-size: 11px; padding: 2px 8px; }
+      .journal-card { padding: 16px 20px; }
+      .card-title { font-size: 26px; }
+      .card-desc { font-size: 13px; margin-bottom: 10px; }
+    }
+
+    @media (max-width: 720px) and (orientation: portrait) {
+      #playfield-layer.visible {
+        grid-template-columns: 1fr;
+        grid-template-rows: 46% 54%;
+      }
+      #specimen-caption-slot {
+        margin-bottom: 4px;
+      }
+      #ledger-panel {
+        width: 96%;
+        max-height: 100%;
+        padding: 12px 14px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD Bar -->
+    <header id="hud-bar">
+      <div class="hud-group">
+        <div class="brass-pill" id="pill-reputation">
+          <span class="pill-label">Reputation</span>
+          <span class="pill-value" id="hud-reputation">100</span>
+        </div>
+        <div class="brass-pill" id="pill-cataloged">
+          <span class="pill-label">Cataloged</span>
+          <span class="pill-value" id="hud-cataloged">0/12</span>
+        </div>
+        <div class="brass-pill quarantine-pill" id="pill-quarantine">
+          <span class="pill-label">Tent Queue</span>
+          <span class="pill-value" id="hud-quarantine">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="brass-pill" id="pill-timer">
+          <span class="pill-label">Deadline</span>
+          <span class="pill-value" id="hud-timer">03:00</span>
+        </div>
+        <button class="hud-btn" id="btn-mute" type="button" aria-label="Toggle Sound">SFX ON</button>
+      </div>
+    </header>
+
+    <!-- Live Playfield Split -->
+    <main id="playfield-layer">
+      <div id="specimen-caption-slot">
+        <div class="turn-pace-wrap">
+          <div class="turn-pace-label">
+            <span id="pace-status">Inspection Pace</span>
+            <span id="pace-seconds">16s</span>
+          </div>
+          <div class="turn-pace-track">
+            <div class="turn-pace-fill" id="pace-fill"></div>
+          </div>
+        </div>
+        <div class="lens-hint" id="lens-hint">Move lens over specimen to inspect fine traits</div>
+      </div>
+
+      <section id="ledger-panel" aria-label="Dichotomous Field Key">
+        <div class="ledger-header">
+          <span class="ledger-eyebrow" id="ledger-category">Field Key — Step 1</span>
+          <span class="ledger-plate-id" id="ledger-plate">PLATE #01</span>
+        </div>
+
+        <div class="breadcrumb-trail" id="breadcrumb-trail"></div>
+
+        <div class="question-box">
+          <div class="question-step" id="question-step">Observable Trait Gate 1</div>
+          <p class="question-text" id="question-text">Loading field key…</p>
+          <p class="trait-tip" id="trait-tip"></p>
+        </div>
+
+        <div class="gate-buttons" id="gate-buttons">
+          <button class="gate-btn yes-btn" id="btn-yes" type="button">
+            <span class="btn-main">YES</span>
+            <span class="btn-sub" id="btn-yes-sub">Trait present</span>
+          </button>
+          <button class="gate-btn no-btn" id="btn-no" type="button">
+            <span class="btn-main">NO</span>
+            <span class="btn-sub" id="btn-no-sub">Trait absent</span>
+          </button>
+        </div>
+
+        <div class="feedback-banner" id="feedback-banner"></div>
+
+        <div class="ledger-footer">
+          <span id="ledger-streak">Streak: 0</span>
+          <span id="ledger-score">Research Pts: 0</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Title Screen Overlay -->
+    <div class="modal-overlay visible" id="title-overlay">
+      <div class="journal-card">
+        <div class="card-kicker">Natural History Field Expedition</div>
+        <h1 class="card-title">Dichotomous Key Safari</h1>
+        <p class="card-desc">
+          Examine glowing rainforest beetles, pressed tropical leaves, and reef fish under your brass magnifying lens.
+          Follow each paired observable trait gate to catalog rare and venomous species before the museum deadline.
+        </p>
+        <div class="trait-pills">
+          <span class="trait-pill">12 Illustrated Species</span>
+          <span class="trait-pill">Live Magnifying Lens</span>
+          <span class="trait-pill">Binary Taxonomy Gates</span>
+        </div>
+        <button class="primary-cta" id="btn-start" type="button">Begin Expedition</button>
+        <div class="control-note" id="title-control-note">
+          Move pointer to inspect under lens • Click YES / NO (or press Y / N)
+        </div>
+      </div>
+    </div>
+
+    <!-- Expedition Summary / Game Over Overlay -->
+    <div class="modal-overlay" id="summary-overlay">
+      <div class="journal-card">
+        <div class="card-kicker" id="summary-kicker">Expedition Complete</div>
+        <h2 class="card-title" id="summary-title">Museum Archive Report</h2>
+        <p class="card-desc" id="summary-desc"></p>
+        <div class="summary-stats">
+          <div class="stat-box">
+            <div class="stat-num" id="sum-score">0</div>
+            <div class="stat-lbl">Research Pts</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="sum-cataloged">0/12</div>
+            <div class="stat-lbl">Cataloged</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="sum-best">0</div>
+            <div class="stat-lbl">Best Archive</div>
+          </div>
+        </div>
+        <div class="catalog-list" id="summary-catalog-list"></div>
+        <button class="primary-cta" id="btn-replay" type="button">New Expedition</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

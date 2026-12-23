@@ -1,0 +1,218 @@
+import { StageConfig, TraitMeta } from './types';
+
+export const TRAIT_CATALOG: TraitMeta[] = [
+  {
+    id: 'parachute',
+    name: 'Parachute',
+    hint: 'Floats on thermals',
+    description: 'Feathery dandelion plume lifts high on warm thermals, but rain weighs it down.',
+    icon: 'assets/sprites/trait_parachute.png',
+    unlockStage: 0,
+  },
+  {
+    id: 'samara',
+    name: 'Samara Wing',
+    hint: 'Steady low glide',
+    description: 'Spinning maple blades glide smoothly past gusts, but overgrown briars snag low flyers.',
+    icon: 'assets/sprites/trait_samara.png',
+    unlockStage: 0,
+  },
+  {
+    id: 'coconut',
+    name: 'Coconut Husk',
+    hint: 'Rides rivers',
+    description: 'Waterproof buoyant husk floats across bubbling streams and ignores rainstorms.',
+    icon: 'assets/sprites/trait_coconut.png',
+    unlockStage: 1,
+  },
+  {
+    id: 'burr',
+    name: 'Hooked Burr',
+    hint: 'Clings to critters',
+    description: 'Tiny hooks hitchhike on passing foxes, rabbits, and deer right past briars and shade.',
+    icon: 'assets/sprites/trait_burr.png',
+    unlockStage: 2,
+  },
+  {
+    id: 'shell',
+    name: 'Nut Shell',
+    hint: 'Resists gales & birds',
+    description: 'Sturdy walnut coat shields pods from hungry birds and anchors against autumn gales.',
+    icon: 'assets/sprites/trait_shell.png',
+    unlockStage: 3,
+  },
+];
+
+export const STAGES: StageConfig[] = [
+  {
+    index: 0,
+    name: '1. Sunlit Hillside',
+    subtitle: 'Catch breezes & thermals past the parent oak shade',
+    worldWidth: 1900,
+    groundY: 590,
+    botanistX: 266,
+    botanistY: 432,
+    shadeEndX: 465,
+    baseWind: 42,
+    clearings: [
+      { id: 's1_c1', x: 860, y: 590, width: 175, label: 'Clover Glade' },
+      { id: 's1_c2', x: 1470, y: 590, width: 185, label: 'High Sun Meadow' },
+    ],
+    thermals: [
+      { x: 640, width: 130, bottomY: 585, topY: 160, lift: 290 },
+      { x: 1120, width: 140, bottomY: 585, topY: 140, lift: 310 },
+    ],
+    rivers: [],
+    critters: [
+      { kind: 'rabbit', minX: 540, maxX: 980, y: 590, speed: 68, startX: 650 },
+    ],
+    briars: [],
+    rainClouds: [],
+    birds: [],
+    canopyBranches: [],
+    rewardSprout: true,
+    rewardCompanion: 'rabbit',
+    tip: 'Drag from the botanist to aim! Use Parachute on thermals or Samara to glide past the shaded oak.',
+  },
+  {
+    index: 1,
+    name: '2. Bubbling Brook',
+    subtitle: 'Float coconut husks on currents & dodge passing rain',
+    worldWidth: 2050,
+    groundY: 590,
+    botanistX: 266,
+    botanistY: 432,
+    shadeEndX: 455,
+    baseWind: 35,
+    clearings: [
+      { id: 's2_c1', x: 1225, y: 590, width: 170, label: 'Riverbank Glade' },
+      { id: 's2_c2', x: 1715, y: 590, width: 180, label: 'Fern Hollow' },
+    ],
+    thermals: [
+      { x: 1365, width: 125, bottomY: 585, topY: 165, lift: 295 },
+    ],
+    rivers: [
+      { x: 620, width: 510, surfaceY: 596, flowSpeed: 135, rapid: false },
+    ],
+    critters: [],
+    briars: [],
+    rainClouds: [
+      { minX: 780, maxX: 1520, y: 155, speed: 58, width: 185 },
+    ],
+    birds: [],
+    canopyBranches: [],
+    rewardCompanion: 'fox',
+    tip: 'Waterproof Coconut Husks ride the stream to Riverbank! Time your Parachute or Samara around the raincloud.',
+  },
+  {
+    index: 2,
+    name: '3. Briar Critter Trail',
+    subtitle: 'Hitchhike on woodland critters past thorny thickets',
+    worldWidth: 2150,
+    groundY: 590,
+    botanistX: 266,
+    botanistY: 432,
+    shadeEndX: 455,
+    baseWind: 30,
+    clearings: [
+      { id: 's3_c1', x: 1120, y: 590, width: 170, label: 'Foxglove Patch' },
+      { id: 's3_c2', x: 1760, y: 590, width: 185, label: 'Dandelion Knoll' },
+    ],
+    thermals: [
+      { x: 1350, width: 130, bottomY: 585, topY: 160, lift: 315 },
+    ],
+    rivers: [],
+    critters: [
+      { kind: 'rabbit', minX: 480, maxX: 1200, y: 590, speed: 78, startX: 600 },
+      { kind: 'fox', minX: 980, maxX: 1840, y: 590, speed: 94, startX: 1260 },
+    ],
+    briars: [
+      { x: 770, y: 590, width: 165, height: 110 },
+      { x: 1495, y: 590, width: 170, height: 115 },
+    ],
+    rainClouds: [],
+    birds: [],
+    canopyBranches: [],
+    rewardSprout: true,
+    tip: 'Attach a Hooked Burr and drop it onto a passing rabbit or fox to hitchhike right past thorny briars!',
+  },
+  {
+    index: 3,
+    name: '4. Autumn Gale Ridge',
+    subtitle: 'Weather sudden gusts, hungry jays & shifting canopy',
+    worldWidth: 2220,
+    groundY: 590,
+    botanistX: 266,
+    botanistY: 432,
+    shadeEndX: 455,
+    baseWind: 45,
+    hasGales: true,
+    clearings: [
+      { id: 's4_c1', x: 1090, y: 590, width: 175, label: 'Golden Clearing' },
+      { id: 's4_c2', x: 1820, y: 590, width: 185, label: 'Breeze Terrace' },
+    ],
+    thermals: [
+      { x: 740, width: 135, bottomY: 585, topY: 150, lift: 310 },
+      { x: 1410, width: 135, bottomY: 585, topY: 150, lift: 320 },
+    ],
+    rivers: [],
+    critters: [
+      { kind: 'fox', minX: 520, maxX: 1220, y: 590, speed: 88, startX: 700 },
+    ],
+    briars: [
+      { x: 1290, y: 590, width: 155, height: 108 },
+    ],
+    rainClouds: [],
+    birds: [
+      { homeX: 1150, homeY: 265, patrolRadius: 180, speed: 115 },
+      { homeX: 1620, homeY: 245, patrolRadius: 170, speed: 122 },
+    ],
+    canopyBranches: [
+      { x: 1820, y: 470, closedX: 1820, openX: 2040, periodSec: 7.0, phase: 0 },
+    ],
+    rewardCompanion: 'deer',
+    tip: 'Pair Nut Shell with Parachute or Samara to resist sudden autumn gales and bounce off hungry jays!',
+  },
+  {
+    index: 4,
+    name: '5. Misty Coastline',
+    subtitle: 'Master wind, rapids, fog & wildlife to bloom the island',
+    worldWidth: 2420,
+    groundY: 590,
+    botanistX: 266,
+    botanistY: 432,
+    shadeEndX: 455,
+    baseWind: 50,
+    hasGales: true,
+    hasFog: true,
+    fogStartX: 1320,
+    clearings: [
+      { id: 's5_c1', x: 1160, y: 590, width: 165, label: 'Rapids Landing' },
+      { id: 's5_c2', x: 1675, y: 590, width: 165, label: 'Misty Glade' },
+      { id: 's5_c3', x: 2140, y: 590, width: 185, label: 'Sunlit Overlook' },
+    ],
+    thermals: [
+      { x: 1330, width: 135, bottomY: 585, topY: 145, lift: 325 },
+      { x: 1860, width: 135, bottomY: 585, topY: 145, lift: 325 },
+    ],
+    rivers: [
+      { x: 580, width: 495, surfaceY: 596, flowSpeed: 175, rapid: true },
+    ],
+    critters: [
+      { kind: 'deer', minX: 1120, maxX: 2220, y: 590, speed: 84, startX: 1420 },
+    ],
+    briars: [
+      { x: 1485, y: 590, width: 155, height: 110 },
+    ],
+    rainClouds: [
+      { minX: 980, maxX: 1780, y: 150, speed: 62, width: 185 },
+    ],
+    birds: [
+      { homeX: 1720, homeY: 250, patrolRadius: 190, speed: 125 },
+    ],
+    canopyBranches: [
+      { x: 2140, y: 465, closedX: 2140, openX: 2370, periodSec: 7.5, phase: 1.2 },
+    ],
+    tip: 'Combine traits across your slots! Ride swollen rapids with Coconut Husk, or hitchhike on the spotted deer.',
+  },
+];

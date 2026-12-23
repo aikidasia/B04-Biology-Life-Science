@@ -1,0 +1,81 @@
+{
+  "rabbit_hop": {
+    "files": [
+      {
+        "type": "image",
+        "key": "rabbit_hop__f000",
+        "url": "assets/rabbit_hop/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f001",
+        "url": "assets/rabbit_hop/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f002",
+        "url": "assets/rabbit_hop/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f003",
+        "url": "assets/rabbit_hop/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f004",
+        "url": "assets/rabbit_hop/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f005",
+        "url": "assets/rabbit_hop/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f006",
+        "url": "assets/rabbit_hop/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f007",
+        "url": "assets/rabbit_hop/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f008",
+        "url": "assets/rabbit_hop/frame_008.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f009",
+        "url": "assets/rabbit_hop/frame_009.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f010",
+        "url": "assets/rabbit_hop/frame_010.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f011",
+        "url": "assets/rabbit_hop/frame_011.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f012",
+        "url": "assets/rabbit_hop/frame_012.png"
+      },
+      {
+        "type": "image",
+        "key": "rabbit_hop__f013",
+        "url": "assets/rabbit_hop/frame_013.png"
+      },
+      {
+        "type": "animation",
+        "key": "rabbit_hop__anims",
+        "url": "assets/rabbit_hop/animation.json"
+      }
+    ]
+  }
+}

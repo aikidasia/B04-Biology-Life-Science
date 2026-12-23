@@ -1,0 +1,94 @@
+{
+  "anims": [
+    {
+      "key": "botanist_cheer",
+      "type": "frame",
+      "frameRate": 24,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "botanist_cheer__f000",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f001",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f002",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f003",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f004",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f005",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f006",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f007",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f008",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f009",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f010",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f011",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f012",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f013",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f014",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f015",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_cheer__f016",
+          "frame": "__BASE"
+        }
+      ]
+    }
+  ],
+  "textureSize": [
+    128,
+    256
+  ],
+  "contentBox": [
+    26,
+    127,
+    102,
+    252
+  ],
+  "origin": [
+    0.5,
+    0.9844
+  ]
+}

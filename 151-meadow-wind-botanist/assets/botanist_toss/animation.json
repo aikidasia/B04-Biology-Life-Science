@@ -1,0 +1,78 @@
+{
+  "anims": [
+    {
+      "key": "botanist_toss",
+      "type": "frame",
+      "frameRate": 24,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "botanist_toss__f000",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f001",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f002",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f003",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f004",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f005",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f006",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f007",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f008",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f009",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f010",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f011",
+          "frame": "__BASE"
+        },
+        {
+          "key": "botanist_toss__f012",
+          "frame": "__BASE"
+        }
+      ]
+    }
+  ],
+  "textureSize": [
+    128,
+    128
+  ],
+  "contentBox": [
+    17,
+    13,
+    111,
+    124
+  ],
+  "origin": [
+    0.5,
+    0.9688
+  ]
+}

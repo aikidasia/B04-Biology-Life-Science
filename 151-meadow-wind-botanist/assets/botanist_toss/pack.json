@@ -1,0 +1,76 @@
+{
+  "botanist_toss": {
+    "files": [
+      {
+        "type": "image",
+        "key": "botanist_toss__f000",
+        "url": "assets/botanist_toss/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f001",
+        "url": "assets/botanist_toss/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f002",
+        "url": "assets/botanist_toss/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f003",
+        "url": "assets/botanist_toss/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f004",
+        "url": "assets/botanist_toss/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f005",
+        "url": "assets/botanist_toss/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f006",
+        "url": "assets/botanist_toss/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f007",
+        "url": "assets/botanist_toss/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f008",
+        "url": "assets/botanist_toss/frame_008.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f009",
+        "url": "assets/botanist_toss/frame_009.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f010",
+        "url": "assets/botanist_toss/frame_010.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f011",
+        "url": "assets/botanist_toss/frame_011.png"
+      },
+      {
+        "type": "image",
+        "key": "botanist_toss__f012",
+        "url": "assets/botanist_toss/frame_012.png"
+      },
+      {
+        "type": "animation",
+        "key": "botanist_toss__anims",
+        "url": "assets/botanist_toss/animation.json"
+      }
+    ]
+  }
+}
