@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Canyon Divergence — Biogeographic Speciation Sim</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'AtlasSerif';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'AtlasSans';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'AtlasMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f6eedc;
+      --parchment-deep: #eadbc0;
+      --ink: #2c2017;
+      --ink-muted: #5f4b3a;
+      --canyon: #c95f34;
+      --canyon-dark: #943d1d;
+      --alpine: #2e7a56;
+      --alpine-dark: #1d553a;
+      --river: #2c88a8;
+      --amber: #e29b2e;
+      --panel-bg: rgba(34, 24, 18, 0.88);
+      --panel-border: rgba(235, 206, 158, 0.36);
+      --panel-light: rgba(246, 238, 220, 0.94);
+      --shadow: 0 8px 24px rgba(18, 12, 8, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #231912;
+      font-family: 'AtlasSans', sans-serif;
+      color: var(--parchment);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Layer */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-root.hidden {
+      display: none;
+    }
+
+    /* Top Bar */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+      padding: 8px 12px;
+    }
+
+    .top-left-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 78px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ccb99e;
+    }
+
+    .stat-value {
+      font-family: 'AtlasMono', monospace;
+      font-size: 16px;
+      color: #fff6e5;
+      line-height: 1.1;
+    }
+
+    .meter-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 132px;
+    }
+
+    .meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      transition: width 0.18s ease, background 0.25s ease;
+    }
+
+    .meter-fill.geneflow {
+      background: linear-gradient(90deg, #56c2a6, #f0c259);
+    }
+
+    .meter-fill.divergence {
+      background: linear-gradient(90deg, #e09338, #d95232, #9b59d0);
+    }
+
+    .isolation-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .iso-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11px;
+      color: #cbbba4;
+      transition: all 0.25s ease;
+    }
+
+    .iso-badge .iso-pct {
+      font-family: 'AtlasMono', monospace;
+      font-size: 11px;
+      color: #f3e4cd;
+    }
+
+    .iso-badge.active {
+      background: rgba(226, 155, 46, 0.24);
+      border-color: #f0b351;
+      color: #fff3d6;
+    }
+
+    .iso-badge.complete {
+      background: rgba(68, 179, 120, 0.3);
+      border-color: #6ce0a2;
+      color: #e6fff2;
+    }
+
+    .top-right-cluster {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .atlas-btn {
+      pointer-events: auto;
+      appearance: none;
+      border: 1.5px solid rgba(235, 206, 158, 0.4);
+      background: rgba(48, 35, 26, 0.92);
+      color: var(--parchment);
+      font-family: 'AtlasSans', sans-serif;
+      font-size: 12px;
+      padding: 7px 11px;
+      min-height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .atlas-btn:hover {
+      background: rgba(74, 54, 39, 0.96);
+      border-color: #f0c987;
+    }
+
+    .atlas-btn:active {
+      transform: scale(0.96);
+    }
+
+    .atlas-btn.active {
+      background: var(--canyon);
+      border-color: #ffd399;
+      color: #fff9ee;
+    }
+
+    .atlas-btn.alpine-active {
+      background: var(--alpine);
+      border-color: #9ce6be;
+      color: #f2fff7;
+    }
+
+    .atlas-btn.river-active {
+      background: var(--river);
+      border-color: #9ce1f5;
+      color: #f0fbff;
+    }
+
+    .atlas-btn.primary {
+      background: linear-gradient(180deg, #d86d3c, #a8471f);
+      border-color: #ffcf96;
+      color: #fff8eb;
+      font-weight: 700;
+    }
+
+    .atlas-btn.primary.ready-pulse {
+      animation: readyPulse 1.5s infinite;
+    }
+
+    @keyframes readyPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(242, 179, 82, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(242, 179, 82, 0); }
+    }
+
+    /* Top-Center Event Toast Banner (below top HUD, clear of center drag handle) */
+    .hud-center-toasts {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .event-banner {
+      pointer-events: none;
+      background: rgba(31, 22, 16, 0.92);
+      border: 1.5px solid #e7b564;
+      color: #fff5e0;
+      padding: 8px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      max-width: min(560px, 92vw);
+      text-align: center;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .event-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .event-banner.success {
+      border-color: #6ce0a2;
+      background: rgba(20, 48, 35, 0.94);
+    }
+
+    .event-banner.warning {
+      border-color: #f0a44b;
+      background: rgba(56, 33, 18, 0.94);
+    }
+
+    /* Bottom Dock: Controls + Branching Lineage Timeline */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .controls-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex: 1 1 540px;
+    }
+
+    .control-group {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .group-title {
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #d1bc9e;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: #e6d6bc;
+    }
+
+    .slider-row input[type="range"] {
+      width: 116px;
+      accent-color: #e3953c;
+      cursor: pointer;
+    }
+
+    /* Cladogram Panel */
+    .cladogram-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+      width: 280px;
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #cladogram-canvas {
+      width: 100%;
+      height: 68px;
+      border-radius: 6px;
+      background: rgba(20, 15, 11, 0.72);
+      border: 1px solid rgba(235, 206, 158, 0.2);
+      display: block;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(28, 19, 13, 0.45), rgba(20, 14, 10, 0.84));
+      transition: opacity 0.35s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .title-plaque {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(180deg, rgba(43, 31, 22, 0.95), rgba(29, 20, 14, 0.96));
+      border: 2px solid rgba(237, 199, 139, 0.65);
+      border-radius: 16px;
+      padding: 28px 28px 24px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-eyebrow {
+      font-family: 'AtlasMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #e4a957;
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-family: 'AtlasSerif', serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.05;
+      margin: 0 0 10px;
+      color: #fff4df;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #dfd0b8;
+      margin: 0 0 18px;
+    }
+
+    .title-pills {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .title-pill {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 99px;
+      background: rgba(255, 240, 214, 0.08);
+      border: 1px solid rgba(237, 199, 139, 0.3);
+      color: #f1dfbe;
+    }
+
+    .title-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .start-cta {
+      font-family: 'AtlasSerif', serif;
+      font-size: 19px;
+      padding: 12px 30px;
+      min-height: 48px;
+      border-radius: 10px;
+      border: 2px solid #ffd599;
+      background: linear-gradient(180deg, #dc713e, #a5421b);
+      color: #fff9ef;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(178, 70, 26, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .start-cta:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .start-cta:active {
+      transform: scale(0.97);
+    }
+
+    /* Modals (Museum Archive & Radical Mutation) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(16, 11, 8, 0.78);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-sheet {
+      background: linear-gradient(180deg, #32241b, #231912);
+      border: 2px solid rgba(235, 200, 146, 0.55);
+      border-radius: 14px;
+      max-width: 720px;
+      width: 100%;
+      max-height: 86dvh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(235, 200, 146, 0.22);
+      background: rgba(255, 245, 224, 0.04);
+    }
+
+    .modal-title {
+      font-family: 'AtlasSerif', serif;
+      font-size: 22px;
+      margin: 0;
+      color: #fff3dc;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .archive-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .archive-card {
+      background: rgba(246, 238, 220, 0.07);
+      border: 1px solid rgba(235, 200, 146, 0.28);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .species-binomial {
+      font-family: 'AtlasSerif', serif;
+      font-style: italic;
+      font-size: 17px;
+      color: #ffd89b;
+    }
+
+    .species-meta {
+      font-family: 'AtlasMono', monospace;
+      font-size: 11px;
+      color: #c9b597;
+    }
+
+    .species-desc {
+      font-size: 13px;
+      line-height: 1.4;
+      color: #ebe0ce;
+    }
+
+    .mutation-choices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+    }
+
+    .mutation-card {
+      pointer-events: auto;
+      text-align: left;
+      background: rgba(255, 244, 222, 0.07);
+      border: 1.5px solid rgba(235, 200, 146, 0.35);
+      border-radius: 10px;
+      padding: 12px;
+      color: var(--parchment);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .mutation-card:hover {
+      border-color: #ffd588;
+      background: rgba(226, 155, 46, 0.16);
+      transform: translateY(-2px);
+    }
+
+    .mutation-name {
+      font-family: 'AtlasSerif', serif;
+      font-size: 16px;
+      color: #ffe0a8;
+    }
+
+    .mutation-effect {
+      font-size: 12px;
+      color: #9be8c0;
+    }
+
+    /* Compact responsive adjustments for phones & narrow panes */
+    @media (max-width: 900px) {
+      #hud-root {
+        padding: 8px 10px;
+      }
+      .hud-card, .control-group, .cladogram-card {
+        padding: 6px 8px;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+      .meter-wrap {
+        min-width: 104px;
+      }
+      .cladogram-card {
+        width: 210px;
+      }
+      #cladogram-canvas {
+        height: 54px;
+      }
+      .atlas-btn {
+        font-size: 11px;
+        padding: 6px 8px;
+        min-height: 36px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      /* Landscape phone safe margins (top-left host button clearance) */
+      .hud-top {
+        padding-left: 44px;
+      }
+      .isolation-badges {
+        display: none;
+      }
+      .hud-bottom {
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+      .controls-dock {
+        flex-wrap: nowrap;
+        gap: 6px;
+        flex: 1 1 auto;
+      }
+      .control-group {
+        padding: 5px 7px;
+        gap: 4px;
+      }
+      .atlas-btn {
+        font-size: 10px;
+        padding: 4px 6px;
+        min-height: 30px;
+      }
+      .slider-row input[type="range"] {
+        width: 72px;
+      }
+      .cladogram-card {
+        width: 152px;
+        padding: 5px 7px;
+      }
+      #cladogram-canvas {
+        height: 40px;
+      }
+      .title-plaque {
+        padding: 16px 20px;
+      }
+      .title-sub {
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-plaque">
+      <div class="title-eyebrow">Biogeographic Divergence Simulator</div>
+      <h1 class="title-heading">Canyon Divergence</h1>
+      <p class="title-sub">
+        Slide tectonic mountain canyons, carve river barriers, and shift local climates over millennia to split one ancestral population into two distinct biological species.
+      </p>
+      <div class="title-pills">
+        <span class="title-pill">Allopatric &amp; Sympatric Speciation</span>
+        <span class="title-pill">Mating-Song &amp; Temporal Isolation</span>
+        <span class="title-pill">Reconnection Test &amp; Museum Archive</span>
+      </div>
+      <div class="title-actions">
+        <button id="btn-start-game" class="start-cta" type="button">Begin Field Study</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game HUD Overlay -->
+  <div id="hud-root" class="hidden">
+    <!-- Top Telemetry Bar -->
+    <div class="hud-top">
+      <div class="hud-card top-left-cluster">
+        <div class="stat-block">
+          <span class="stat-label">Millennia</span>
+          <span id="hud-millennia" class="stat-value">0 kyr</span>
+        </div>
+
+        <div class="meter-wrap">
+          <div class="meter-header">
+            <span class="stat-label">Gene Flow</span>
+            <span id="hud-geneflow-val" class="stat-value" style="font-size:13px;">100%</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-geneflow-bar" class="meter-fill geneflow" style="width:100%"></div>
+          </div>
+        </div>
+
+        <div class="meter-wrap">
+          <div class="meter-header">
+            <span class="stat-label">Divergence</span>
+            <span id="hud-divergence-val" class="stat-value" style="font-size:13px;">0%</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-divergence-bar" class="meter-fill divergence" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="isolation-badges">
+          <div id="badge-behavioral" class="iso-badge" title="Mating-song rhythm mismatch">
+            <span>Song</span>
+            <span class="iso-pct">0%</span>
+          </div>
+          <div id="badge-temporal" class="iso-badge" title="Breeding season timing shift">
+            <span>Season</span>
+            <span class="iso-pct">0%</span>
+          </div>
+          <div id="badge-genetic" class="iso-badge" title="Chromosomal &amp; gamete incompatibility">
+            <span>Genetic</span>
+            <span class="iso-pct">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-right-cluster">
+        <button id="btn-organism" class="atlas-btn" type="button" title="Switch focal lineage">Squirrels</button>
+        <button id="btn-speed" class="atlas-btn" type="button" title="Toggle time speed">1x</button>
+        <button id="btn-reconnect" class="atlas-btn primary" type="button">Test Reconnection</button>
+        <button id="btn-archive" class="atlas-btn" type="button">Archive (<span id="archive-count">0</span>)</button>
+        <button id="btn-mute" class="atlas-btn" type="button" title="Toggle audio">Audio On</button>
+      </div>
+    </div>
+
+    <!-- Center Dynamic Notifications -->
+    <div class="hud-center-toasts">
+      <div id="event-banner" class="event-banner"></div>
+    </div>
+
+    <!-- Bottom Controls & Branching Cladogram -->
+    <div class="hud-bottom">
+      <div class="controls-dock">
+        <!-- Barrier Controls -->
+        <div class="control-group">
+          <div class="group-title">
+            <span>Barrier Mode</span>
+            <span id="barrier-mode-readout">Open Valley</span>
+          </div>
+          <div class="btn-row">
+            <button id="btn-barrier-none" class="atlas-btn active" type="button">Open</button>
+            <button id="btn-barrier-canyon" class="atlas-btn" type="button">Canyon</button>
+            <button id="btn-barrier-river" class="atlas-btn" type="button">River</button>
+            <button id="btn-barrier-sympatric" class="atlas-btn" type="button">Song Shift</button>
+          </div>
+          <div class="slider-row">
+            <span>Height</span>
+            <input id="slider-barrier" type="range" min="0" max="100" value="0" aria-label="Barrier strength">
+            <span id="slider-barrier-val" style="font-family:'AtlasMono',monospace;">0%</span>
+          </div>
+        </div>
+
+        <!-- West Climate -->
+        <div class="control-group">
+          <div class="group-title">
+            <span>West Valley</span>
+            <span id="west-trait-tag">Ancestral</span>
+          </div>
+          <div class="btn-row">
+            <button data-side="west" data-climate="meadow" class="atlas-btn active" type="button">Meadow</button>
+            <button data-side="west" data-climate="arid" class="atlas-btn" type="button">Arid Mesa</button>
+            <button data-side="west" data-climate="alpine" class="atlas-btn" type="button">Alpine</button>
+          </div>
+        </div>
+
+        <!-- East Climate -->
+        <div class="control-group">
+          <div class="group-title">
+            <span>East Valley</span>
+            <span id="east-trait-tag">Ancestral</span>
+          </div>
+          <div class="btn-row">
+            <button data-side="east" data-climate="meadow" class="atlas-btn active" type="button">Meadow</button>
+            <button data-side="east" data-climate="arid" class="atlas-btn" type="button">Arid Mesa</button>
+            <button data-side="east" data-climate="alpine" class="atlas-btn" type="button">Alpine</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Branching Lineage Timeline / Cladogram -->
+      <div class="cladogram-card">
+        <div class="group-title">
+          <span>Lineage Cladogram</span>
+          <span id="cladogram-status">1 Species</span>
+        </div>
+        <canvas id="cladogram-canvas" width="260" height="68"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Museum Archive Modal -->
+  <div id="modal-archive" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">Natural History Museum Archive</h2>
+        <button id="btn-close-archive" class="atlas-btn" type="button">Close</button>
+      </div>
+      <div id="archive-body" class="modal-body">
+        <p class="species-desc" style="margin:0;color:#d6c3a5;">
+          Isolate subpopulations across geological barriers or mating-song shifts, diverge their traits, and pass the Reconnection Test to catalog new biological species here.
+        </p>
+        <div id="archive-grid" class="archive-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Radical Mutation Modal (Unlocked upon Speciation) -->
+  <div id="modal-mutation" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">Speciation Achieved — Radical Mutation Stage</h2>
+        <button id="btn-close-mutation" class="atlas-btn" type="button">Continue</button>
+      </div>
+      <div class="modal-body">
+        <div id="speciation-summary" class="species-desc"></div>
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#e3b165;margin-top:4px;">
+          Select a Radical Mutation to Trigger Adaptive Radiation &amp; Ecosystem Domino Effects:
+        </div>
+        <div id="mutation-choices" class="mutation-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

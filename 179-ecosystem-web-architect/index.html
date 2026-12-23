@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Ecosystem Web Architect</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f6eedc;
+      --parchment-deep: #e8d9b8;
+      --ink: #2c2116;
+      --ink-soft: #5c4936;
+      --gold: #c98f2b;
+      --gold-bright: #f2be4b;
+      --emerald: #2d7a4d;
+      --emerald-bright: #46a86d;
+      --crimson: #b83b2e;
+      --amber: #d47b1d;
+      --teal: #2a7c82;
+      --border: #8b6f47;
+      --panel-bg: rgba(246, 238, 220, 0.94);
+      --shadow: 0 6px 20px rgba(44, 33, 22, 0.25);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2c2116;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Field-Guide UI Overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    .hidden { display: none !important; }
+
+    /* Title Overlay */
+    #title-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
+      background: radial-gradient(circle at center, rgba(246,238,220,0.18) 0%, rgba(36,24,14,0.58) 100%);
+    }
+
+    .title-plaque {
+      background: linear-gradient(180deg, rgba(249,243,228,0.95) 0%, rgba(235,221,191,0.96) 100%);
+      border: 3px solid var(--border);
+      outline: 2px solid rgba(201, 143, 43, 0.65);
+      outline-offset: -7px;
+      border-radius: 12px;
+      padding: 26px 36px 24px;
+      max-width: 600px;
+      width: 92%;
+      text-align: center;
+      box-shadow: 0 18px 46px rgba(24, 15, 8, 0.45);
+    }
+
+    .title-eyebrow {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      margin-bottom: 4px;
+    }
+
+    .title-main {
+      font-size: clamp(28px, 4.6vw, 46px);
+      font-weight: 700;
+      line-height: 1.08;
+      margin: 0 0 8px;
+      color: var(--ink);
+      text-shadow: 0 1px 0 rgba(255,255,255,0.8);
+    }
+
+    .title-sub {
+      font-size: clamp(14px, 1.8vw, 17px);
+      color: var(--ink-soft);
+      margin: 0 0 18px;
+      line-height: 1.38;
+    }
+
+    .title-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(92,73,54,0.35);
+      background: rgba(255,255,255,0.65);
+    }
+
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .dot-sun { background: #e8a422; }
+    .dot-prod { background: #3b8c52; }
+    .dot-herb { background: #3b7ea1; }
+    .dot-carn { background: #b84434; }
+    .dot-decomp { background: #8c5a9c; }
+
+    .btn-primary {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 19px;
+      padding: 12px 32px;
+      min-height: 46px;
+      border-radius: 8px;
+      border: 2px solid #215737;
+      background: linear-gradient(180deg, #3c9660 0%, #266b41 100%);
+      color: #fdf9ef;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(33, 87, 55, 0.35), inset 0 1px 0 rgba(255,255,255,0.3);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(1px); }
+
+    .btn-secondary {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 8px 16px;
+      min-height: 40px;
+      border-radius: 7px;
+      border: 1.5px solid var(--border);
+      background: linear-gradient(180deg, #faf4e6 0%, #e7d8b9 100%);
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(44, 33, 22, 0.16);
+      transition: transform 0.1s ease, filter 0.1s ease;
+    }
+
+    .btn-secondary:hover { filter: brightness(1.04); }
+    .btn-secondary:active { transform: translateY(1px); }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-accent {
+      border-color: #9e6c1a;
+      background: linear-gradient(180deg, #e5ab3e 0%, #bf831f 100%);
+      color: #fffdf7;
+    }
+
+    .btn-danger {
+      border-color: #82241a;
+      background: linear-gradient(180deg, #cf4f40 0%, #a33225 100%);
+      color: #fffaf5;
+    }
+
+    /* Gameplay HUD */
+    #hud {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 14px;
+      pointer-events: none;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 2px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 13px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stage-title-wrap {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .stage-biome-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--emerald);
+    }
+
+    .stage-name {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .hud-meter-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .meter-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 110px;
+    }
+
+    .meter-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    .meter-track {
+      height: 9px;
+      background: rgba(92,73,54,0.2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(92,73,54,0.3);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3b8c52, #63ba73);
+      transition: width 0.12s linear;
+    }
+
+    .meter-fill-gold {
+      background: linear-gradient(90deg, #c98f2b, #f0be4d);
+    }
+
+    .stat-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.1;
+      padding: 0 6px;
+    }
+
+    .stat-label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--ink-soft); }
+    .stat-val { font-size: 16px; font-weight: 700; color: var(--ink); }
+
+    /* Event Banner */
+    #event-banner {
+      position: absolute;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      background: rgba(44, 33, 22, 0.9);
+      color: #fdf6e3;
+      border: 2px solid var(--gold-bright);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+      text-align: center;
+      max-width: 86%;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    #event-banner.warn {
+      background: rgba(154, 42, 28, 0.94);
+      border-color: #ffcf6e;
+    }
+
+    #event-banner.good {
+      background: rgba(33, 98, 59, 0.94);
+      border-color: #a4e8b4;
+    }
+
+    /* Bottom Action Bar */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-controls {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hint-strip {
+      pointer-events: none;
+      background: rgba(246, 238, 220, 0.9);
+      border: 1.5px solid rgba(139, 111, 71, 0.65);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 13px;
+      color: var(--ink-soft);
+      max-width: 440px;
+    }
+
+    /* Modals (Biome Map, Upgrades, Stage Result) */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(30, 20, 12, 0.62);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      z-index: 20;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, #faf4e6 0%, #ede0c4 100%);
+      border: 3px solid var(--border);
+      outline: 2px solid rgba(201, 143, 43, 0.55);
+      outline-offset: -7px;
+      border-radius: 12px;
+      padding: 22px 26px;
+      max-width: 720px;
+      width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      box-shadow: 0 20px 50px rgba(20, 12, 6, 0.55);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1.5px solid rgba(139, 111, 71, 0.35);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .biome-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .biome-column {
+      background: rgba(255, 252, 245, 0.72);
+      border: 1.5px solid rgba(139, 111, 71, 0.45);
+      border-radius: 9px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .biome-col-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .stage-btn {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 9px 11px;
+    }
+
+    .stage-btn-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .stage-btn-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--ink-soft);
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .upgrade-card {
+      background: rgba(255, 252, 245, 0.78);
+      border: 1.5px solid rgba(139, 111, 71, 0.5);
+      border-radius: 9px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .upgrade-desc { font-size: 13px; color: var(--ink-soft); margin: 0; line-height: 1.35; }
+    .upgrade-lv { font-size: 12px; font-weight: 700; color: var(--emerald); }
+
+    .result-stars {
+      font-size: 38px;
+      letter-spacing: 6px;
+      text-align: center;
+      color: var(--gold);
+      margin: 6px 0 10px;
+      text-shadow: 0 2px 6px rgba(158, 108, 26, 0.35);
+    }
+
+    .result-summary {
+      font-size: 15px;
+      color: var(--ink-soft);
+      text-align: center;
+      margin: 0 0 14px;
+      line-height: 1.4;
+    }
+
+    .result-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .metric-tile {
+      background: rgba(255, 252, 245, 0.75);
+      border: 1px solid rgba(139, 111, 71, 0.4);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Compact adjustments for landscape phones & narrow editor pane */
+    @media (max-width: 900px), (max-height: 500px) {
+      #hud { padding: 8px 10px; }
+      .hud-plate { padding: 5px 9px; gap: 8px; }
+      .stage-name { font-size: 14px; }
+      .meter-box { min-width: 82px; }
+      .btn-secondary { font-size: 13px; padding: 6px 10px; min-height: 36px; }
+      .btn-primary { font-size: 15px; padding: 8px 18px; min-height: 40px; }
+      .hint-strip { display: none; }
+      .title-plaque { padding: 16px 20px; }
+      #event-banner { top: 54px; font-size: 12px; padding: 4px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Title Screen Overlay -->
+    <div id="title-screen">
+      <div class="title-plaque">
+        <div class="title-eyebrow">Naturalist Field Guide • Trophic Network Puzzle</div>
+        <h1 class="title-main">Ecosystem Web Architect</h1>
+        <p class="title-sub">
+          Wire glowing energy threads from Sunlight through Producers, Consumers, and Fungal Decomposers to stabilize Grassland, Rainforest, and Arctic Tundra habitats.
+        </p>
+        <div class="title-legend">
+          <span class="legend-pill"><span class="dot dot-sun"></span>Sun</span>
+          <span class="legend-pill"><span class="dot dot-prod"></span>Producer</span>
+          <span class="legend-pill"><span class="dot dot-herb"></span>Herbivore</span>
+          <span class="legend-pill"><span class="dot dot-carn"></span>Carnivore</span>
+          <span class="legend-pill"><span class="dot dot-decomp"></span>Decomposer</span>
+        </div>
+        <button id="btn-start" class="btn-primary">Open Field Journal</button>
+      </div>
+    </div>
+
+    <!-- Active Gameplay HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-plate">
+          <div class="stage-title-wrap">
+            <span id="hud-biome" class="stage-biome-tag">Grassland</span>
+            <span id="hud-stage" class="stage-name">Savanna Meadow</span>
+          </div>
+          <div class="hud-meter-group">
+            <div class="meter-box">
+              <div class="meter-label"><span>Stability</span><span id="hud-stability-pct">100%</span></div>
+              <div class="meter-track"><div id="hud-stability-bar" class="meter-fill"></div></div>
+            </div>
+            <div class="meter-box">
+              <div class="meter-label"><span>Test Progress</span><span id="hud-progress-pct">0%</span></div>
+              <div class="meter-track"><div id="hud-progress-bar" class="meter-fill meter-fill-gold"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-plate">
+          <div class="stat-pill">
+            <span class="stat-label">Science</span>
+            <span id="hud-science" class="stat-val">0</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Stars</span>
+            <span id="hud-stars" class="stat-val">★ 0</span>
+          </div>
+          <button id="btn-biomes" class="btn-secondary">Biomes</button>
+          <button id="btn-upgrades" class="btn-secondary">Upgrades</button>
+          <button id="btn-mute" class="btn-secondary" title="Toggle Sound">🔊</button>
+        </div>
+      </div>
+
+      <div id="event-banner" class="hidden"></div>
+
+      <div class="hud-bottom">
+        <div id="hud-hint" class="hint-strip">
+          Drag or click from food → eater to wire energy. Click a thread to sever it.
+        </div>
+        <div class="hud-controls">
+          <button id="btn-seed-bank" class="btn-secondary hidden">🌱 Plant Seed</button>
+          <button id="btn-speed" class="btn-secondary">1× Speed</button>
+          <button id="btn-clear" class="btn-secondary">Clear Links</button>
+          <button id="btn-sim-toggle" class="btn-primary">▶ Test Web</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Biome Selector Modal -->
+    <div id="modal-biomes" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">Field Expedition Map</h2>
+          <button id="btn-close-biomes" class="btn-secondary">Close</button>
+        </div>
+        <div id="biome-grid" class="biome-grid"></div>
+      </div>
+    </div>
+
+    <!-- Field Upgrades Modal -->
+    <div id="modal-upgrades" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">Ecologist Field Gear</h2>
+          <span id="upgrade-science-bal" class="stat-val">Science: 0</span>
+          <button id="btn-close-upgrades" class="btn-secondary">Close</button>
+        </div>
+        <div id="upgrade-grid" class="upgrade-grid"></div>
+      </div>
+    </div>
+
+    <!-- Stage Result Modal -->
+    <div id="modal-result" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="result-title" class="modal-title">Habitat Stabilized!</h2>
+        </div>
+        <div id="result-stars" class="result-stars">★★★</div>
+        <p id="result-summary" class="result-summary"></p>
+        <div class="result-metrics">
+          <div class="metric-tile">
+            <div class="stat-label">Avg Stability</div>
+            <div id="res-stability" class="stat-val">92%</div>
+          </div>
+          <div class="metric-tile">
+            <div class="stat-label">Science Earned</div>
+            <div id="res-science" class="stat-val">+420</div>
+          </div>
+          <div class="metric-tile">
+            <div class="stat-label">Mutations</div>
+            <div id="res-mutations" class="stat-val">2</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-res-retry" class="btn-secondary">Replay Stage</button>
+          <button id="btn-res-upgrades" class="btn-secondary btn-accent">Field Gear</button>
+          <button id="btn-res-next" class="btn-primary">Next Habitat →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

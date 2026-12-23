@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Speciation Canyon Split</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Diegetic Natural History Atlas UI Layer -->
+  <div id="ui-layer">
+    <!-- Title Overlay over live animated valley -->
+    <div id="title-overlay" class="overlay-screen">
+      <div class="atlas-title-card">
+        <div class="atlas-eyebrow">BIOGEOGRAPHIC DIVERGENCE SIMULATION</div>
+        <h1 class="atlas-title">Speciation Canyon Split</h1>
+        <p class="atlas-subtitle">
+          Slide tectonic ridges, carve rushing rivers, and shift local climates over millennia
+          until one ancestral population diverges into separate biological species.
+        </p>
+
+        <div class="species-picker" role="group" aria-label="Ancestral Population">
+          <button id="pick-squirrel" class="species-pill active" type="button">
+            <span class="pill-badge">WEST–EAST VALLEY</span>
+            <span class="pill-name">Canyon Squirrels</span>
+          </button>
+          <button id="pick-cichlid" class="species-pill" type="button">
+            <span class="pill-badge">RIFT BASIN</span>
+            <span class="pill-name">Rift Cichlids</span>
+          </button>
+        </div>
+
+        <button id="btn-start" class="btn-primary-atlas" type="button">
+          Begin Field Study
+        </button>
+
+        <div class="title-hint" id="title-control-hint">
+          Click or drag across the valley to shape barriers &amp; habitats
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Gameplay HUD (hidden until gameplay starts) -->
+    <div id="hud-root" class="hud-root hidden">
+      <!-- Top Bar: Millennia/Speed (Left-Center) | Gene Flow & Isolation (Center) | Lineage & Audio (Right) -->
+      <header class="hud-top">
+        <div class="hud-panel hud-time-panel">
+          <div class="stat-row">
+            <div class="stat-block">
+              <span class="stat-label">MILLENNIA</span>
+              <span class="stat-value mono" id="val-millennia">0.0 kyr</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-block">
+              <span class="stat-label">POPULATION</span>
+              <span class="stat-value mono" id="val-pop">54</span>
+            </div>
+          </div>
+          <div class="speed-controls" role="group" aria-label="Simulation Speed">
+            <button class="speed-btn" data-speed="0" type="button" title="Pause">II</button>
+            <button class="speed-btn active" data-speed="1" type="button">1x</button>
+            <button class="speed-btn" data-speed="2" type="button">2x</button>
+            <button class="speed-btn" data-speed="4" type="button">4x</button>
+          </div>
+        </div>
+
+        <div class="hud-panel hud-metrics-panel">
+          <div class="metric-header-row">
+            <div class="metric-item">
+              <div class="metric-label-row">
+                <span class="stat-label">GENE FLOW</span>
+                <span class="metric-num mono" id="val-geneflow">100%</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill bar-geneflow" id="bar-geneflow" style="width: 100%"></div>
+              </div>
+            </div>
+            <div class="metric-item metric-isolation-main">
+              <div class="metric-label-row">
+                <span class="stat-label">REPRODUCTIVE ISOLATION</span>
+                <span class="metric-num mono" id="val-isolation">0%</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill bar-isolation" id="bar-isolation" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pillars-row">
+            <div class="pillar-chip" title="Divergent mating songs &amp; courtship dances">
+              <span class="pillar-dot dot-behav"></span>
+              <span class="pillar-name">Behavioral</span>
+              <span class="pillar-pct mono" id="val-behav">0%</span>
+            </div>
+            <div class="pillar-chip" title="Shifted breeding seasons">
+              <span class="pillar-dot dot-temp"></span>
+              <span class="pillar-name">Temporal</span>
+              <span class="pillar-pct mono" id="val-temp">0%</span>
+            </div>
+            <div class="pillar-chip" title="Accumulated genetic incompatibility">
+              <span class="pillar-dot dot-gen"></span>
+              <span class="pillar-name">Genetic</span>
+              <span class="pillar-pct mono" id="val-gen">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-panel hud-actions-panel">
+          <button id="btn-lineage-toggle" class="icon-btn" type="button" title="Toggle Lineage Timeline">
+            <span class="btn-lbl">Lineage</span>
+          </button>
+          <button id="btn-species-switch" class="icon-btn" type="button" title="Switch Organism">
+            <span class="btn-lbl" id="lbl-species-switch">Squirrels</span>
+          </button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio">
+            <span class="btn-lbl" id="lbl-mute">Sound On</span>
+          </button>
+          <button id="btn-reset" class="icon-btn" type="button" title="Reset Valley">
+            <span class="btn-lbl">Reset</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Objective / Field Guide Banner -->
+      <div id="objective-banner" class="objective-banner">
+        <span class="obj-tag" id="obj-step">FIELD GOAL</span>
+        <span class="obj-text" id="obj-text">Raise a Canyon Ridge or Carve a River across the valley to split the population and cut Gene Flow.</span>
+        <button id="btn-quick-split" class="obj-quick-btn" type="button">Quick Split</button>
+      </div>
+
+      <!-- Collapsible Phylogenetic Lineage Timeline Dock -->
+      <aside id="lineage-panel" class="hud-panel lineage-panel">
+        <div class="lineage-header">
+          <span class="stat-label">LINEAGE TIMELINE</span>
+          <span class="lineage-status mono" id="val-species-count">1 Species</span>
+        </div>
+        <svg id="lineage-svg" class="lineage-svg" viewBox="0 0 230 140" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="clade-legend" id="clade-legend">
+          <div class="clade-item">
+            <span class="clade-swatch" style="background:#c69c6d"></span>
+            <span class="clade-name">Ancestral Valley</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Speciation Milestone / Barrier Test Toast -->
+      <div id="milestone-banner" class="milestone-banner hidden">
+        <div class="milestone-badge" id="milestone-badge">SPECIATION ACHIEVED</div>
+        <div class="milestone-title" id="milestone-title">Two Biological Species Formed!</div>
+        <div class="milestone-body" id="milestone-body">
+          Behavioral songs, breeding seasons, and genetics have diverged completely.
+          Use <strong>Remove Barrier</strong> to test if they remain separate without the canyon!
+        </div>
+        <div class="milestone-actions">
+          <button id="btn-test-barrier" class="btn-milestone-primary" type="button">Lower Barrier &amp; Test</button>
+          <button id="btn-dismiss-milestone" class="btn-milestone-ghost" type="button">Keep Observing</button>
+        </div>
+      </div>
+
+      <!-- Bottom Toolbelt -->
+      <footer class="hud-bottom">
+        <div class="toolbelt" id="toolbelt" role="toolbar" aria-label="Biogeographer Tools">
+          <button class="tool-btn active" data-tool="canyon" type="button">
+            <span class="tool-key">1</span>
+            <span class="tool-title">Canyon Ridge</span>
+            <span class="tool-sub">Block gene flow</span>
+          </button>
+          <button class="tool-btn" data-tool="river" type="button">
+            <span class="tool-key">2</span>
+            <span class="tool-title">Carve River</span>
+            <span class="tool-sub">Water + floods</span>
+          </button>
+          <button class="tool-btn" data-tool="climate" type="button">
+            <span class="tool-key">3</span>
+            <span class="tool-title">Climate Shift</span>
+            <span class="tool-sub">Arid / Alpine</span>
+          </button>
+          <button class="tool-btn" data-tool="pressure" type="button">
+            <span class="tool-key">4</span>
+            <span class="tool-title">Predator / Food</span>
+            <span class="tool-sub">Camo &amp; diet</span>
+          </button>
+          <button class="tool-btn" data-tool="volcano" type="button">
+            <span class="tool-key">5</span>
+            <span class="tool-title">Ash / Island Hop</span>
+            <span class="tool-sub">Bottleneck / seed</span>
+          </button>
+          <button class="tool-btn tool-btn-test" data-tool="remove" type="button">
+            <span class="tool-key">6</span>
+            <span class="tool-title">Remove Barrier</span>
+            <span class="tool-sub">Test speciation</span>
+          </button>
+        </div>
+
+        <!-- Contextual sub-mode strip for multi-mode tools (Climate, Pressure, Volcano) -->
+        <div class="submode-bar hidden" id="submode-bar"></div>
+      </footer>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

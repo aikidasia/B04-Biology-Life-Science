@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Cladogram Tree Detective</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --slate-deep: #13261F;
+      --slate-mid: #1B342B;
+      --slate-panel: rgba(16, 34, 27, 0.94);
+      --brass: #C8A253;
+      --brass-light: #E8CA7A;
+      --ivory: #F4EFE6;
+      --ivory-muted: rgba(244, 239, 230, 0.74);
+      --emerald-glow: #8AF0BE;
+      --amber-warn: #E06C5A;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--slate-deep);
+      color: var(--ivory);
+      font-family: 'VarelaRound', sans-serif;
+    }
+
+    body.on-title #top-bar,
+    body.on-title #curator-banner,
+    body.on-title #tray-dock {
+      display: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* TOP MUSEUM HEADER */
+    #top-bar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 16px;
+      background: linear-gradient(180deg, #0E1D17 0%, #142921 100%);
+      border-bottom: 1.5px solid rgba(200, 162, 83, 0.45);
+      z-index: 10;
+    }
+
+    .title-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    #hud-level-subtitle {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--brass-light);
+      line-height: 1.1;
+    }
+
+    #hud-level-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(16px, 2.2vw, 22px);
+      color: var(--ivory);
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    .level-tabs {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+
+    .level-tab {
+      min-width: 34px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(200, 162, 83, 0.42);
+      background: rgba(19, 38, 31, 0.85);
+      color: var(--ivory-muted);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .level-tab:hover {
+      border-color: var(--brass-light);
+      color: var(--ivory);
+    }
+
+    .level-tab.active {
+      background: rgba(200, 162, 83, 0.25);
+      border-color: var(--brass-light);
+      color: var(--brass-light);
+      font-weight: 700;
+      box-shadow: 0 0 10px rgba(200, 162, 83, 0.25);
+    }
+
+    .level-tab.completed:not(.active) {
+      border-color: rgba(138, 240, 190, 0.45);
+      color: var(--emerald-glow);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .hud-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(200, 162, 83, 0.14);
+      border: 1px solid rgba(200, 162, 83, 0.4);
+      font-size: 12px;
+      color: var(--brass-light);
+      white-space: nowrap;
+    }
+
+    .museum-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(200, 162, 83, 0.55);
+      background: linear-gradient(180deg, #214034 0%, #162D24 100%);
+      color: var(--ivory);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .museum-btn:hover {
+      border-color: var(--brass-light);
+      background: linear-gradient(180deg, #2A4E40 0%, #1C382D 100%);
+    }
+
+    .museum-btn:active {
+      transform: scale(0.96);
+    }
+
+    .museum-btn.primary {
+      background: linear-gradient(180deg, #D5B05E 0%, #A98336 100%);
+      color: #10211B;
+      border-color: #F3D78B;
+      font-weight: 700;
+    }
+
+    .museum-btn.icon-only {
+      width: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    /* MAIN CANVAS STAGE */
+    #board-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 180px;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    #cladogram-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* CURATOR NOTE FLOATING BANNER (BOTTOM-RIGHT OPEN SLATE SPACE) */
+    #curator-banner {
+      position: absolute;
+      right: 20px;
+      bottom: 16px;
+      max-width: min(440px, calc(100% - 40px));
+      padding: 9px 14px;
+      border-radius: 8px;
+      background: rgba(12, 26, 20, 0.92);
+      border: 1px solid rgba(200, 162, 83, 0.45);
+      border-left: 3.5px solid var(--brass);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    #curator-banner[data-tone="warning"] {
+      border-left-color: var(--amber-warn);
+      border-color: rgba(224, 108, 90, 0.6);
+      background: rgba(44, 18, 16, 0.94);
+    }
+
+    #curator-banner[data-tone="success"] {
+      border-left-color: var(--emerald-glow);
+      border-color: rgba(138, 240, 190, 0.55);
+      background: rgba(14, 38, 28, 0.93);
+    }
+
+    #curator-banner[data-tone="hint"] {
+      border-left-color: #FFE082;
+      border-color: rgba(255, 224, 130, 0.65);
+    }
+
+    #curator-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--brass-light);
+      margin-bottom: 2px;
+    }
+
+    #curator-banner[data-tone="warning"] #curator-title {
+      color: #F39C8E;
+    }
+
+    #curator-banner[data-tone="success"] #curator-title {
+      color: var(--emerald-glow);
+    }
+
+    #curator-msg {
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--ivory);
+    }
+
+    /* VICTORY BADGE OVERLAY (TOP-RIGHT OF BOARD SO TREE REMAINS VISIBLE!) */
+    #victory-banner {
+      position: absolute;
+      right: 20px;
+      bottom: 16px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: linear-gradient(160deg, rgba(22, 49, 38, 0.96), rgba(13, 28, 22, 0.97));
+      border: 2px solid var(--brass-light);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 24px rgba(232, 202, 122, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 15;
+    }
+
+    #victory-banner.hidden {
+      display: none;
+    }
+
+    .verified-stamp {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      color: var(--brass-light);
+      text-transform: uppercase;
+    }
+
+    #victory-stars {
+      font-size: 20px;
+      color: #F3D78B;
+      letter-spacing: 4px;
+      line-height: 1;
+    }
+
+    #victory-summary {
+      font-size: 11.5px;
+      color: var(--ivory-muted);
+    }
+
+    .victory-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    /* BOTTOM SPECIMEN & TRAIT TRAY */
+    #tray-dock {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 8px 16px 10px;
+      background: linear-gradient(180deg, #132720 0%, #0C1A15 100%);
+      border-top: 1.5px solid rgba(200, 162, 83, 0.45);
+      z-index: 10;
+    }
+
+    .tray-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .tray-group.hidden {
+      display: none;
+    }
+
+    .tray-label {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--brass);
+      margin-right: 2px;
+    }
+
+    .tray-items {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .tray-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      min-height: 36px;
+      border-radius: 7px;
+      border: 1.5px solid rgba(200, 162, 83, 0.65);
+      background: linear-gradient(180deg, #214034 0%, #152B23 100%);
+      color: var(--ivory);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12.5px;
+      cursor: grab;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+
+    .tray-chip:hover {
+      border-color: var(--brass-light);
+      transform: translateY(-1px);
+    }
+
+    .tray-chip.selected {
+      border-color: #F3D78B;
+      background: linear-gradient(180deg, #2D5A47 0%, #1D3E31 100%);
+      box-shadow: 0 0 12px rgba(232, 202, 122, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .tray-chip.placed {
+      opacity: 0.45;
+      border-style: dashed;
+    }
+
+    .specimen-chip {
+      padding: 3px 8px 3px 6px;
+    }
+
+    .specimen-thumb {
+      width: 44px;
+      height: 28px;
+      display: block;
+    }
+
+    .specimen-chip-name {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .chip-inspect-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid rgba(200, 162, 83, 0.7);
+      background: rgba(14, 29, 23, 0.9);
+      color: var(--brass-light);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* SPECIMEN INSPECTOR MODAL */
+    #inspector-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 15, 11, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    #inspector-modal.hidden {
+      display: none;
+    }
+
+    .inspector-card {
+      width: min(440px, 100%);
+      background: linear-gradient(180deg, #1A332A 0%, #11231C 100%);
+      border: 2px solid var(--brass);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .insp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 1px solid rgba(200, 162, 83, 0.3);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+
+    #insp-name {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 24px;
+      color: var(--ivory);
+      line-height: 1.1;
+    }
+
+    #insp-sci {
+      font-family: 'Spectral', Georgia, serif;
+      font-style: italic;
+      font-size: 13px;
+      color: var(--brass-light);
+    }
+
+    .insp-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--ivory-muted);
+      margin-bottom: 10px;
+    }
+
+    .insp-diagram-box {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: rgba(12, 25, 20, 0.8);
+      border: 1px solid rgba(200, 162, 83, 0.35);
+      border-radius: 8px;
+      margin-bottom: 12px;
+      padding: 4px;
+    }
+
+    #insp-canvas {
+      width: 220px;
+      height: 140px;
+    }
+
+    #insp-features {
+      list-style: none;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+
+    #insp-features li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      background: rgba(14, 28, 22, 0.6);
+    }
+
+    .feat-yes .feat-mark {
+      color: var(--emerald-glow);
+      font-weight: 700;
+    }
+
+    .feat-no {
+      color: var(--ivory-muted);
+    }
+
+    .feat-no .feat-mark {
+      color: var(--amber-warn);
+      font-weight: 700;
+    }
+
+    #insp-note {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--ivory);
+      border-top: 1px solid rgba(200, 162, 83, 0.25);
+      padding-top: 10px;
+    }
+
+    /* TITLE SCREEN OVERLAY (OVER LIVE ANIMATED CLADOGRAM) */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(18, 38, 31, 0.62) 0%, rgba(10, 22, 17, 0.88) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    .title-plaque {
+      width: min(520px, 100%);
+      padding: 28px 32px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(22, 45, 36, 0.96) 0%, rgba(14, 29, 23, 0.97) 100%);
+      border: 2px solid var(--brass);
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), inset 0 0 0 5px rgba(200, 162, 83, 0.14);
+    }
+
+    .museum-kicker {
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--brass-light);
+      margin-bottom: 8px;
+    }
+
+    .title-plaque h1 {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(28px, 4.5vw, 42px);
+      color: var(--ivory);
+      line-height: 1.08;
+      margin-bottom: 10px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+    }
+
+    .title-divider {
+      width: 110px;
+      height: 2px;
+      margin: 0 auto 14px;
+      background: linear-gradient(90deg, transparent, var(--brass-light), transparent);
+    }
+
+    .title-desc {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15.5px;
+      line-height: 1.45;
+      color: var(--ivory-muted);
+      margin-bottom: 22px;
+    }
+
+    #btn-start {
+      padding: 12px 32px;
+      height: auto;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+      box-shadow: 0 6px 20px rgba(200, 162, 83, 0.35);
+    }
+
+    .title-subhint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: rgba(232, 202, 122, 0.75);
+    }
+
+    /* COMPACT LANDSCAPE PHONE / SMALL VIEWPORT ADAPTATIONS */
+    @media (max-height: 460px), (max-width: 780px) {
+      #top-bar {
+        padding: 5px 10px;
+        gap: 6px;
+      }
+      #hud-level-subtitle {
+        display: none;
+      }
+      .hud-pill#hud-progress {
+        display: none;
+      }
+      .museum-btn {
+        height: 28px;
+        padding: 0 8px;
+        font-size: 11px;
+      }
+      .level-tab {
+        min-width: 28px;
+        height: 26px;
+        padding: 0 6px;
+        font-size: 11px;
+      }
+      #curator-banner {
+        right: 10px;
+        bottom: 8px;
+        max-width: min(320px, 56%);
+        padding: 6px 10px;
+      }
+      #curator-title {
+        font-size: 11.5px;
+      }
+      #curator-msg {
+        font-size: 11px;
+      }
+      #tray-dock {
+        padding: 5px 10px 6px;
+        gap: 8px;
+      }
+      .tray-chip {
+        min-height: 30px;
+        padding: 4px 9px;
+        font-size: 11.5px;
+      }
+      .specimen-thumb {
+        width: 34px;
+        height: 22px;
+      }
+      .title-plaque {
+        padding: 18px 22px;
+      }
+      .title-desc {
+        font-size: 13.5px;
+        margin-bottom: 14px;
+      }
+    }
+  </style>
+</head>
+<body class="on-title">
+  <div id="app">
+    <header id="top-bar">
+      <div class="title-group">
+        <span id="hud-level-subtitle">Exhibit I · Shared Derived Traits</span>
+        <h2 id="hud-level-title">Vertebrate Origins</h2>
+      </div>
+
+      <nav id="level-tabs" class="level-tabs" aria-label="Exhibits"></nav>
+
+      <div class="hud-actions">
+        <span id="hud-progress" class="hud-pill">0/4 Locked</span>
+        <span id="hud-stars" class="hud-pill">★ 0/15</span>
+        <button id="btn-hint" class="museum-btn" type="button" title="Highlight a Curator Clue (H)">Hint</button>
+        <button id="btn-reset" class="museum-btn" type="button" title="Reset Current Exhibit (R)">Reset</button>
+        <button id="btn-mute" class="museum-btn icon-only" type="button" title="Toggle Audio (M)">🔊</button>
+      </div>
+    </header>
+
+    <main id="board-stage">
+      <canvas id="cladogram-canvas"></canvas>
+
+      <div id="curator-banner" data-tone="info" role="status" aria-live="polite">
+        <div id="curator-title">Museum Field Brief</div>
+        <div id="curator-msg">Place each derived trait onto its exact branching hash-mark.</div>
+      </div>
+
+      <div id="victory-banner" class="hidden">
+        <div class="verified-stamp">Clade Verified</div>
+        <div id="victory-stars">★★★</div>
+        <div id="victory-summary">Flawless Parsimony!</div>
+        <div class="victory-actions">
+          <button id="btn-replay-level" class="museum-btn" type="button">Replay</button>
+          <button id="btn-next-level" class="museum-btn primary" type="button">Next Exhibit →</button>
+        </div>
+      </div>
+    </main>
+
+    <footer id="tray-dock">
+      <div class="tray-group" id="trait-section">
+        <span class="tray-label">Derived Traits</span>
+        <div id="trait-tray" class="tray-items"></div>
+      </div>
+      <div class="tray-group hidden" id="specimen-section">
+        <span class="tray-label">Specimens</span>
+        <div id="specimen-tray" class="tray-items"></div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- SPECIMEN INSPECTOR MODAL -->
+  <div id="inspector-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="insp-name">
+    <div class="inspector-card">
+      <div class="insp-header">
+        <div>
+          <h3 id="insp-name">Specimen</h3>
+          <div id="insp-sci">Genus species</div>
+        </div>
+        <button id="btn-close-inspector" class="museum-btn icon-only" type="button" aria-label="Close Inspector">✕</button>
+      </div>
+      <div class="insp-meta">
+        <span id="insp-clade">Clade</span>
+        <span id="insp-era">Era</span>
+      </div>
+      <div class="insp-diagram-box">
+        <canvas id="insp-canvas" width="220" height="140"></canvas>
+      </div>
+      <ul id="insp-features"></ul>
+      <p id="insp-note"></p>
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay">
+    <div class="title-plaque">
+      <div class="museum-kicker">Natural History Archive · Systematics</div>
+      <h1>Cladogram Tree Detective</h1>
+      <div class="title-divider"></div>
+      <p class="title-desc">
+        Reconstruct evolutionary family trees of vertebrates and dinosaurs.
+        Place shared derived traits at exact branching nodes, watch clades light up with inheritance,
+        and separate homologous bone anatomy from lookalike wings.
+      </p>
+      <button id="btn-start" class="museum-btn primary" type="button">Enter Archive</button>
+      <div class="title-subhint">Drag &amp; Drop or Tap to Place · Click any specimen to inspect its bones</div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Superbug Ward — Antibiotic Resistance</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(8, 18, 32, 0.84);
+      --bg-card: rgba(12, 26, 46, 0.88);
+      --border-cyan: rgba(56, 232, 255, 0.34);
+      --border-strong: rgba(56, 232, 255, 0.72);
+      --text-main: #eaf6ff;
+      --text-muted: #94b2cc;
+      --emerald: #34d399;
+      --crimson: #f43f5e;
+      --amber: #fbbf24;
+      --cyan: #38e8ff;
+      --violet: #c084fc;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #07111e;
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= HUD OVERLAY ================= */
+    #gameplay-hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    /* Top Telemetry Strip */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      border-radius: 10px;
+      padding: 7px 14px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .stat-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .stat-val {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    #hud-shift {
+      color: var(--cyan);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      border: 1px solid var(--border-cyan);
+      border-radius: 6px;
+      background: rgba(56, 232, 255, 0.1);
+    }
+
+    .outbreak-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      max-width: 300px;
+      min-width: 150px;
+    }
+
+    .outbreak-track {
+      flex: 1;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    #outbreak-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #34d399, #38e8ff);
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+
+    #outbreak-fill.warn {
+      background: linear-gradient(90deg, #fbbf24, #f97316);
+    }
+
+    #outbreak-fill.danger {
+      background: linear-gradient(90deg, #f43f5e, #ff1f4b);
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.8);
+    }
+
+    #outbreak-pct {
+      font-size: 14px;
+      font-weight: 700;
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .btn-mute {
+      background: rgba(56, 232, 255, 0.12);
+      border: 1px solid var(--border-cyan);
+      color: var(--cyan);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      min-height: 32px;
+      letter-spacing: 0.05em;
+    }
+
+    .btn-mute.muted {
+      color: var(--text-muted);
+      border-color: rgba(148, 178, 204, 0.35);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    /* Main Workspace Row */
+    .workspace-row {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      min-height: 0;
+      padding: 6px 0;
+    }
+
+    /* Left Ward Rail */
+    .side-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      border-radius: 12px;
+      padding: 10px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .left-panel {
+      width: 224px;
+    }
+
+    .right-panel {
+      width: 262px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(56, 232, 255, 0.2);
+      padding-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #ward-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ward-card {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 178, 204, 0.25);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text-main);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.15s, transform 0.1s, background 0.15s;
+      min-height: 44px;
+    }
+
+    .ward-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .ward-card.active {
+      border-color: var(--cyan);
+      background: rgba(16, 42, 70, 0.94);
+      box-shadow: 0 0 14px rgba(56, 232, 255, 0.26);
+    }
+
+    .ward-card.vip {
+      border-color: var(--amber);
+    }
+
+    .ward-card.danger {
+      border-color: var(--crimson);
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.35);
+    }
+
+    .ward-card.cured {
+      border-color: var(--emerald);
+    }
+
+    .wc-top, .wc-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .wc-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .wc-tag {
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .ward-card.danger .wc-tag {
+      color: var(--crimson);
+    }
+
+    .ward-card.cured .wc-tag {
+      color: var(--emerald);
+    }
+
+    .wc-bars {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      overflow: hidden;
+    }
+
+    .wc-bar-sens {
+      background: var(--emerald);
+      transition: width 0.2s;
+    }
+
+    .wc-bar-res {
+      background: var(--crimson);
+      transition: width 0.2s;
+    }
+
+    .wc-course-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .wc-course-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--cyan);
+      transition: width 0.15s linear;
+    }
+
+    /* Center Dish Telemetry (non-blocking) */
+    .center-column {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      padding: 2px 6px;
+    }
+
+    .dish-header {
+      background: rgba(8, 18, 32, 0.82);
+      border: 1px solid var(--border-cyan);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    .dh-sep { color: rgba(148, 178, 204, 0.5); }
+    .dh-sens { color: var(--emerald); }
+    .dh-res { color: var(--crimson); }
+
+    .event-banner {
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid rgba(244, 63, 94, 0.78);
+      border-radius: 8px;
+      padding: 5px 12px;
+      text-align: center;
+      max-width: 420px;
+      box-shadow: 0 0 16px rgba(244, 63, 94, 0.35);
+    }
+
+    #event-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fda4af;
+    }
+
+    #event-detail {
+      font-size: 12px;
+      color: #fff1f2;
+    }
+
+    /* Right Antibiotic Console */
+    .course-info {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      text-align: center;
+    }
+
+    .course-info.active, .course-info.tone-good {
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.1);
+    }
+
+    .course-info.tone-warn {
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.1);
+    }
+
+    .course-info.tone-danger {
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.65);
+      background: rgba(244, 63, 94, 0.18);
+    }
+
+    #drug-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .drug-btn {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 178, 204, 0.28);
+      border-left: 4px solid var(--accent, var(--cyan));
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text-main);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-height: 44px;
+      transition: transform 0.08s, border-color 0.15s, background 0.15s;
+    }
+
+    .drug-btn:hover:not(:disabled) {
+      background: rgba(20, 42, 70, 0.95);
+      border-color: var(--accent, var(--cyan));
+    }
+
+    .drug-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .drug-btn.matched {
+      border-color: var(--accent, var(--cyan));
+      box-shadow: 0 0 12px rgba(56, 232, 255, 0.22);
+    }
+
+    .drug-btn.running {
+      background: rgba(56, 232, 255, 0.16);
+      border-color: var(--accent, var(--cyan));
+    }
+
+    .drug-btn.shortage, .drug-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .db-top, .db-sub {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .db-name {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .db-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--accent, var(--cyan));
+    }
+
+    .drug-btn.matched .db-badge {
+      background: var(--accent, var(--cyan));
+      color: #06101c;
+    }
+
+    .db-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .db-res.high-res {
+      color: var(--crimson);
+      font-weight: 700;
+    }
+
+    .action-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .btn-action {
+      width: 100%;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      min-height: 40px;
+      letter-spacing: 0.04em;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .btn-uv {
+      background: rgba(168, 85, 247, 0.22);
+      border: 1px solid rgba(192, 132, 252, 0.72);
+      color: #f3e8ff;
+    }
+
+    .btn-uv:hover:not(:disabled) {
+      background: rgba(168, 85, 247, 0.38);
+    }
+
+    .btn-stop {
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+    }
+
+    .btn-stop:hover:not(:disabled) {
+      background: rgba(244, 63, 94, 0.28);
+    }
+
+    .btn-action:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* Bottom Alert Strip */
+    .alert-bar {
+      align-self: center;
+      max-width: 720px;
+      width: fit-content;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    .alert-bar.tone-good { border-color: var(--emerald); color: #a7f3d0; }
+    .alert-bar.tone-warn { border-color: var(--amber); color: #fde68a; }
+    .alert-bar.tone-danger { border-color: var(--crimson); color: #fecdd3; background: rgba(65, 10, 22, 0.9); }
+
+    /* ================= TITLE & GAMEOVER OVERLAYS ================= */
+    .full-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(7, 17, 30, 0.55) 0%, rgba(4, 10, 20, 0.86) 100%);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-frame {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(8, 20, 36, 0.92);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 24px 28px;
+      text-align: center;
+      box-shadow: 0 0 40px rgba(56, 232, 255, 0.18), 0 16px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-frame.lockdown {
+      border-color: rgba(244, 63, 94, 0.85);
+      box-shadow: 0 0 40px rgba(244, 63, 94, 0.28), 0 16px 40px rgba(0, 0, 0, 0.72);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .lockdown .eyebrow {
+      color: var(--crimson);
+    }
+
+    h1.game-title {
+      margin: 0 0 8px;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.05;
+      letter-spacing: 0.05em;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(56, 232, 255, 0.45);
+    }
+
+    .lockdown h1.game-title {
+      color: #fecdd3;
+      text-shadow: 0 0 22px rgba(244, 63, 94, 0.6);
+    }
+
+    .subtitle {
+      margin: 0 0 16px;
+      font-size: 15px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(14, 30, 52, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.22);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .legend-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.green { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .dot.red { background: var(--crimson); box-shadow: 0 0 8px var(--crimson); }
+    .dot.cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+    .legend-body {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .best-pill {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: var(--emerald);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #38e8ff);
+      color: #04101d;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 34px;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      min-height: 48px;
+      box-shadow: 0 0 24px rgba(56, 232, 255, 0.4);
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .lockdown .btn-primary {
+      background: linear-gradient(135deg, #e11d48, #fb7185);
+      color: #fff;
+      box-shadow: 0 0 24px rgba(244, 63, 94, 0.45);
+    }
+
+    .go-diagnosis {
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 14px;
+      color: #ffe4e6;
+      line-height: 1.45;
+      text-align: left;
+    }
+
+    .go-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .go-stat {
+      background: rgba(14, 30, 52, 0.85);
+      border: 1px solid rgba(148, 178, 204, 0.22);
+      border-radius: 8px;
+      padding: 8px 6px;
+    }
+
+    .go-stat-k {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+
+    .go-stat-v {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* ================= COMPACT / MOBILE LANDSCAPE ================= */
+    @media (max-width: 900px), (max-height: 480px) {
+      #gameplay-hud {
+        padding: 5px 8px;
+      }
+      .top-bar {
+        padding: 4px 10px;
+        gap: 6px;
+      }
+      .stat-val { font-size: 14px; }
+      .btn-mute { padding: 4px 8px; min-height: 26px; font-size: 11px; }
+      #hud-shift { font-size: 12px; padding: 2px 6px; }
+      .workspace-row { padding: 4px 0; gap: 8px; }
+      .side-panel { max-height: 100%; overflow-y: auto; }
+      .left-panel { width: 158px; padding: 6px; gap: 4px; }
+      .right-panel { width: 226px; padding: 6px; gap: 4px; }
+      .panel-title { font-size: 10px; padding-bottom: 3px; }
+      #ward-rail { gap: 5px; }
+      .ward-card { padding: 5px 7px; gap: 3px; min-height: 36px; }
+      .wc-top { font-size: 11px; }
+      #drug-list {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+      }
+      .drug-btn { padding: 4px 6px; min-height: 40px; gap: 2px; }
+      .db-top { flex-direction: column; align-items: flex-start; gap: 2px; }
+      .db-name { font-size: 11px; line-height: 1.1; }
+      .db-badge, .db-sub { font-size: 9px; }
+      .db-key { display: none; }
+      .action-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+      }
+      .btn-action { min-height: 32px; padding: 4px 6px; font-size: 10px; }
+      .course-info { font-size: 10px; padding: 3px 6px; }
+      .dish-header { font-size: 11px; padding: 3px 10px; }
+      .alert-bar { font-size: 11px; padding: 3px 10px; max-width: 520px; }
+      .modal-frame { padding: 14px 18px; max-width: 520px; }
+      .legend-grid { gap: 6px; margin-bottom: 12px; }
+      .legend-item { padding: 7px; }
+      .legend-body { font-size: 11px; }
+      .subtitle { font-size: 13px; margin-bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- LIVE GAMEPLAY HUD -->
+  <div id="gameplay-hud" class="hidden">
+    <div class="top-bar">
+      <div class="stat-group">
+        <span id="hud-shift">SHIFT 1</span>
+        <div class="stat-pill">
+          <span class="stat-label">CURED</span>
+          <span class="stat-val" id="hud-cured">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span class="stat-val" id="hud-score">0</span>
+        </div>
+      </div>
+
+      <div class="outbreak-wrap">
+        <span class="stat-label">OUTBREAK</span>
+        <div class="outbreak-track">
+          <div id="outbreak-fill"></div>
+        </div>
+        <span id="outbreak-pct">0%</span>
+      </div>
+
+      <button type="button" id="btn-mute" class="btn-mute">AUDIO: ON</button>
+    </div>
+
+    <div class="workspace-row">
+      <aside class="side-panel left-panel">
+        <div class="panel-title">
+          <span>WARD PLATES</span>
+          <span>1-3</span>
+        </div>
+        <div id="ward-rail"></div>
+      </aside>
+
+      <div class="center-column">
+        <div id="dish-header" class="dish-header">BED A · Cocci-α</div>
+        <div id="event-banner" class="event-banner hidden">
+          <div id="event-title">EVENT</div>
+          <div id="event-detail">Details</div>
+        </div>
+      </div>
+
+      <aside class="side-panel right-panel">
+        <div class="panel-title">
+          <span>ANTIBIOTICS</span>
+          <span>DOSE</span>
+        </div>
+        <div id="course-info" class="course-info">AWAITING DOSE</div>
+        <div id="drug-list"></div>
+        <div class="action-row">
+          <button type="button" id="btn-uv" class="btn-action btn-uv">UV PURGE [SPACE]</button>
+          <button type="button" id="btn-stop" class="btn-action btn-stop" disabled>NO ACTIVE COURSE</button>
+        </div>
+      </aside>
+    </div>
+
+    <div id="alert-bar" class="alert-bar tone-info">
+      Match narrow-spectrum antibiotics to each strain &amp; finish full courses!
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="full-overlay">
+    <div class="modal-frame">
+      <div class="eyebrow">EVOLUTION IN ACTION · MICROBIOLOGY LAB</div>
+      <h1 class="game-title">SUPERBUG WARD</h1>
+      <p class="subtitle">
+        Treat live bacterial petri plates without breeding multidrug-resistant superbugs.
+      </p>
+
+      <div class="legend-grid">
+        <div class="legend-item">
+          <div class="legend-head"><span class="dot green"></span>Sensitive</div>
+          <div class="legend-body">Green cells multiply fast and crowd out resistant mutants.</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="dot red"></span>Resistant</div>
+          <div class="legend-body">Crimson superbugs survive early doses &amp; explode if you stop halfway!</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="dot cyan"></span>Stewardship</div>
+          <div class="legend-body">Match narrow drugs (α/β/γ), finish 100% courses, rotate, or UV Purge.</div>
+        </div>
+      </div>
+
+      <div id="title-best" class="best-pill hidden">BEST SCORE: 0</div>
+      <div>
+        <button type="button" id="btn-start" class="btn-primary">START SHIFT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OUTBREAK LOCKDOWN (GAME OVER) OVERLAY -->
+  <div id="gameover-overlay" class="full-overlay hidden">
+    <div class="modal-frame lockdown">
+      <div class="eyebrow">CONTAINMENT BREACH · 100% RESISTANCE</div>
+      <h1 class="game-title">OUTBREAK LOCKDOWN</h1>
+
+      <div id="go-reason" class="go-diagnosis">
+        Resistant colonies dominated the ward.
+      </div>
+
+      <div class="go-stats">
+        <div class="go-stat">
+          <div class="go-stat-k">SCORE</div>
+          <div class="go-stat-v" id="go-score">0</div>
+        </div>
+        <div class="go-stat">
+          <div class="go-stat-k">BEST</div>
+          <div class="go-stat-v" id="go-best">0</div>
+        </div>
+        <div class="go-stat">
+          <div class="go-stat-k">CURED</div>
+          <div class="go-stat-v" id="go-cured">0</div>
+        </div>
+        <div class="go-stat">
+          <div class="go-stat-k">SHIFT</div>
+          <div class="go-stat-v" id="go-shift">1</div>
+        </div>
+      </div>
+
+      <div class="subtitle" style="margin-bottom: 14px; font-size: 13px;">
+        Courses Completed: <strong id="go-completed">0</strong> ·
+        Aborted Halfway: <strong id="go-aborted">0</strong> ·
+        Drug Rotations: <strong id="go-rotations">0</strong>
+      </div>
+
+      <button type="button" id="btn-restart" class="btn-primary">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
